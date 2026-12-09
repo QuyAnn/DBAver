@@ -230,6 +230,9 @@
     "installFailed": "アップデートのインストールに失敗しました。"
   },
   "connection": {
+    "oracle": {
+      "serviceName": "サービス名"
+    },
     "selectDriver": "ドライバーを選択",
     "configureConnection": "接続を設定",
     "validationError": "必須項目をすべて入力してください",
@@ -1375,6 +1378,21 @@
     "rowCount": "{{count}} 行",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "適用",
+    "clear": "WHERE フィルターをクリア",
+    "search": "テーブルのデータを検索…",
+    "clearSearch": "検索をクリア",
+    "filterByValue": "この値で絞り込む",
+    "active": "適用中",
+    "hint": "条件は AND でつなぎます。=、<>、<、<=、>、>=、LIKE、IS [NOT] NULL に対応します。",
+    "errors": {
+      "syntax": "対応する比較演算子を使い、文字列は一重引用符で囲んでください。",
+      "column": "このテーブルの表示列を指定してください。空白を含む列名は二重引用符で囲んでください。",
+      "number": "この数値は丸めずに渡すことができません。",
+      "limit": "条件は最大 16 個、入力は最大 4096 文字です。"
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "主キー",
@@ -1448,6 +1466,9 @@
     "downloadJSON": "JSON ファイルとしてダウンロード",
     "streamingExport": "ストリーミングエクスポート",
     "exportAllRows": "すべての行をエクスポート",
+    "saveSelectionExcel": "選択した行を Excel に保存",
+    "saveLoadedExcel": "読み込んだ行を Excel に保存",
+    "excelExportTooLarge": "Excel エクスポートのサイズが上限を超えています。選択する行を減らしてください。",
     "noDataToExport": "エクスポートするデータがありません",
     "exportSuccess": "{{count}} 行を {{path}} にエクスポートしました",
     "exportError": "データのエクスポートに失敗しました",

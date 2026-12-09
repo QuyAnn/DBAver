@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { Eye, Loader2, Puzzle } from 'lucide-react';
+import { Eye, ListFilter, Loader2, Puzzle } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,6 +34,7 @@ interface PluginCellMenuProps {
   columnName: string;
   dataType?: string;
   children: ReactNode;
+  onFilterByValue?: () => void;
 }
 
 type RunState =
@@ -53,6 +54,7 @@ export function PluginCellMenu({
   columnName,
   dataType,
   children,
+  onFilterByValue,
 }: PluginCellMenuProps) {
   const { t } = useTranslation();
   const [active, setActive] = useState<ActiveRun | null>(null);
@@ -86,6 +88,15 @@ export function PluginCellMenu({
           <div className="block">{children}</div>
         </ContextMenuTrigger>
         <ContextMenuContent className="max-w-72">
+          {onFilterByValue && (
+            <>
+              <ContextMenuItem onSelect={onFilterByValue}>
+                <ListFilter />
+                {t('tableWhere.filterByValue')}
+              </ContextMenuItem>
+              {(renderers.length > 0 || actions.length > 0) && <ContextMenuSeparator />}
+            </>
+          )}
           {renderers.length > 0 && (
             <>
               <ContextMenuLabel className="text-xs text-muted-foreground">

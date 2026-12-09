@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 export enum Driver {
+  Oracle = 'oracle',
   Postgres = 'postgres',
   Mysql = 'mysql',
   Mongodb = 'mongodb',
@@ -248,6 +249,25 @@ const CASSANDRA_COMPAT_METADATA = {
 } as const satisfies Omit<DriverMetadata, 'id' | 'label' | 'icon'>;
 
 export const DRIVERS: Record<Driver, DriverMetadata> = {
+  [Driver.Oracle]: {
+    id: Driver.Oracle,
+    label: 'Oracle',
+    icon: 'oracle.svg',
+    defaultPort: 1521,
+    namespaceLabel: 'dbtree.schema',
+    namespacePluralLabel: 'dbtree.schemas',
+    collectionLabel: 'dbtree.table',
+    collectionPluralLabel: 'dbtree.tables',
+    treeRootLabel: 'dbtree.schemas',
+    createAction: 'none',
+    databaseFieldLabel: 'connection.oracle.serviceName',
+    supportsSchemas: true,
+    supportsSQL: true,
+    dataModel: 'relational',
+    isDocumentBased: false,
+    identifier: { quoteStart: '"', quoteEnd: '"', namespaceStrategy: 'schema' },
+    queries: {},
+  },
   [Driver.Postgres]: {
     id: Driver.Postgres,
     label: 'PostgreSQL',

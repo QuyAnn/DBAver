@@ -230,6 +230,9 @@
     "installFailed": "Error al instalar la actualización."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Nombre del servicio"
+    },
     "selectDriver": "Seleccionar un driver",
     "configureConnection": "Configurar conexión",
     "validationError": "Por favor completa todos los campos obligatorios",
@@ -1388,6 +1391,21 @@
     "rowCount": "{{count}} fila(s)",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "Aplicar",
+    "clear": "Borrar filtro WHERE",
+    "search": "Buscar en la tabla…",
+    "clearSearch": "Borrar búsqueda",
+    "filterByValue": "Filtrar por este valor",
+    "active": "Aplicado",
+    "hint": "Une las condiciones con AND. Usa =, <>, <, <=, >, >=, LIKE o IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Usa una comparación admitida y encierra el texto entre comillas simples.",
+      "column": "Usa una columna visible. Pon entre comillas dobles los nombres con espacios.",
+      "number": "Este número no se puede transmitir sin redondearlo.",
+      "limit": "Máximo de 16 condiciones y 4096 caracteres."
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "Clave primaria",
@@ -1461,6 +1479,9 @@
     "downloadJSON": "Descargar como archivo JSON",
     "streamingExport": "Exportación en streaming",
     "exportAllRows": "Exportar todas las filas",
+    "saveSelectionExcel": "Guardar filas seleccionadas en Excel",
+    "saveLoadedExcel": "Guardar filas cargadas en Excel",
+    "excelExportTooLarge": "La exportación a Excel es demasiado grande. Selecciona menos filas.",
     "noDataToExport": "No hay datos para exportar",
     "exportSuccess": "Se exportaron {{count}} fila(s) a {{path}}",
     "exportError": "Error al exportar los datos",

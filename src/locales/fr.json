@@ -258,6 +258,9 @@
     "installFailed": "Échec de l'installation de la mise à jour."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Nom du service"
+    },
     "selectDriver": "Sélectionner un moteur",
     "configureConnection": "Configurer la connexion",
     "validationError": "Veuillez remplir tous les champs requis",
@@ -1423,6 +1426,21 @@
     "rowCount": "{{count}} ligne(s)",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "Appliquer",
+    "clear": "Effacer le filtre WHERE",
+    "search": "Rechercher dans la table…",
+    "clearSearch": "Effacer la recherche",
+    "filterByValue": "Filtrer sur cette valeur",
+    "active": "Appliqué",
+    "hint": "Conditions reliées par AND. Utilisez =, <>, <, <=, >, >=, LIKE ou IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Utilisez une comparaison prise en charge et mettez le texte entre apostrophes.",
+      "column": "Utilisez une colonne visible. Mettez les noms avec des espaces entre guillemets doubles.",
+      "number": "Ce nombre ne peut pas être transmis sans arrondi.",
+      "limit": "Limite : 16 conditions et 4 096 caractères."
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "Clé primaire",
@@ -1496,6 +1514,9 @@
     "downloadJSON": "Télécharger en fichier JSON",
     "streamingExport": "Export en continu",
     "exportAllRows": "Exporter toutes les lignes",
+    "saveSelectionExcel": "Enregistrer les lignes sélectionnées dans Excel",
+    "saveLoadedExcel": "Enregistrer les lignes chargées dans Excel",
+    "excelExportTooLarge": "L’export Excel est trop volumineux. Sélectionnez moins de lignes.",
     "noDataToExport": "Aucune donnée à exporter",
     "exportSuccess": "{{count}} ligne(s) exportée(s) vers {{path}}",
     "exportError": "Échec de l'export des données",

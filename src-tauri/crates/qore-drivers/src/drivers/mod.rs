@@ -70,3 +70,6 @@ pub mod sqlserver;
 pub mod supabase;
 #[cfg(feature = "driver-timescaledb")]
 pub mod timescaledb;
+
+#[cfg(feature = "driver-oracle")]
+pub mod oracle;

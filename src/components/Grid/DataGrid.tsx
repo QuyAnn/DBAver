@@ -38,12 +38,15 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useShareLinks } from '@/hooks/useShareLinks';
 import { useStreamingExport } from '@/hooks/useStreamingExport';
+import { isBinaryType } from '@/lib/binaryUtils';
 import { BULK_EDIT_CORE_LIMIT } from '@/lib/bulkEdit';
-import { type Driver, getDriverMetadata } from '@/lib/connection/drivers';
+import { Driver, getDriverMetadata } from '@/lib/connection/drivers';
 import { type ExportDataDetail, UI_EVENT_EXPORT_DATA } from '@/lib/events/uiEvents';
 import type { ExportConfig } from '@/lib/export';
 import { indexedLeadingColumns } from '@/lib/query/indexCost';
+import { editableOracleGridColumns, parseOracleGridValue } from '@/lib/query/oracleGridEdit';
 import type { RowAnchorReason, TableCellUpdateHandler } from '@/lib/query/tableRowUpdate';
+import { tableWhereCellCondition } from '@/lib/query/tableWhere';
 import { applyOverlay, emptyOverlayResult, type OverlayResult } from '@/lib/sandbox/sandboxOverlay';
 import type { SandboxChange, SandboxDeleteDisplay } from '@/lib/sandbox/sandboxTypes';
 import { createQueryTab } from '@/lib/tabs';
@@ -60,6 +63,7 @@ import type {
   TotalRowsSource,
   Value,
 } from '@/lib/tauri';
+import { isWeb } from '@/lib/transport';
 import { useAiPreferences } from '@/providers/AiPreferencesProvider';
 import { useLicense } from '@/providers/LicenseProvider';
 import { useTabActions } from '@/providers/TabProvider';
@@ -193,6 +197,7 @@ interface DataGridProps {
   serverSearchTerm?: string;
   onServerSearchChange?: (term: string) => void;
   onServerColumnFiltersChange?: (filters: ColumnFilter[]) => void;
+  onFilterByCell?: (condition: string) => void;
   exportQuery?: string;
   onExplainResultWithAi?: (query: string, summary: string) => void;
   footerMode?: 'auto' | 'pagination' | 'infinite' | 'none';
@@ -248,6 +253,7 @@ export function DataGrid({
   serverSearchTerm,
   onServerSearchChange,
   onServerColumnFiltersChange,
+  onFilterByCell,
   exportQuery,
   onExplainResultWithAi,
   footerMode = 'auto',
@@ -457,6 +463,19 @@ export function DataGrid({
     return map;
   }, [result]);
 
+  const isOracle = driver === Driver.Oracle;
+  const oracleEditableColumns = useMemo(
+    () =>
+      isOracle && !readOnly && mutationsSupported && !sandboxMode
+        ? editableOracleGridColumns(tableSchema, maskedColumns)
+        : new Set<string>(),
+    [isOracle, readOnly, mutationsSupported, sandboxMode, tableSchema, maskedColumns]
+  );
+  const isOracleColumnEditable = useCallback(
+    (column: string) => oracleEditableColumns.has(column),
+    [oracleEditableColumns]
+  );
+
   const primaryKeySet = useMemo(() => {
     return new Set(primaryKey ?? []);
   }, [primaryKey]);
@@ -539,6 +558,9 @@ export function DataGrid({
     mutationsSupported,
     sandboxMode,
     columnTypeMap,
+    confirmEveryUpdate: isOracle,
+    isColumnEditable: isOracle ? isOracleColumnEditable : undefined,
+    parseEditedValue: isOracle ? parseOracleGridValue : undefined,
     maskedColumns,
     onSandboxUpdate,
     onRowsUpdated,
@@ -569,6 +591,10 @@ export function DataGrid({
   setEditingValueRef.current = setEditingValue;
   const inlineEditAvailableRef = useRef(inlineEditAvailable);
   inlineEditAvailableRef.current = inlineEditAvailable;
+  const oracleColumnEditRef = useRef(isOracleColumnEditable);
+  oracleColumnEditRef.current = isOracleColumnEditable;
+  const onFilterByCellRef = useRef(onFilterByCell);
+  onFilterByCellRef.current = onFilterByCell;
   const onOpenRelatedTableRef = useRef(onOpenRelatedTable);
   onOpenRelatedTableRef.current = onOpenRelatedTable;
   const sessionIdRef = useRef(sessionId);
@@ -684,6 +710,16 @@ export function DataGrid({
             : null;
           const hasMultipleRelations = Boolean(foreignKeys && foreignKeys.length > 1);
 
+          const condition =
+            !col.masked &&
+            onFilterByCellRef.current &&
+            !(col.data_type && isBinaryType(col.data_type))
+              ? tableWhereCellCondition(col.name, value)
+              : null;
+
+          const canEditCell =
+            inlineEditAvailableRef.current &&
+            (!isOracle || oracleColumnEditRef.current(info.column.id));
           return (
             <EditableDataCell
               value={value}
@@ -694,13 +730,15 @@ export function DataGrid({
               isEditing={isEditing}
               editingValue={editingValueRef.current}
               editInputRef={editInputRef}
-              onStartEdit={() =>
-                startInlineEditRef.current(info.row.original, info.row.id, info.column.id, value)
-              }
+              onStartEdit={() => {
+                if (!isOracle || canEditCell) {
+                  startInlineEditRef.current(info.row.original, info.row.id, info.column.id, value);
+                }
+              }}
               onCommitEdit={() => void commitInlineEditRef.current()}
               onCancelEdit={() => cancelInlineEditRef.current()}
               onEditValueChange={v => setEditingValueRef.current(v)}
-              inlineEditAvailable={inlineEditAvailableRef.current}
+              inlineEditAvailable={canEditCell}
               foreignKey={foreignKey}
               peekKey={peekKey}
               peekState={peekState}
@@ -712,6 +750,7 @@ export function DataGrid({
               referencedNamespace={referencedNamespace}
               hasMultipleRelations={hasMultipleRelations}
               onOpenRelatedTable={onOpenRelatedTableRef.current}
+              onFilterByValue={condition ? () => onFilterByCellRef.current?.(condition) : undefined}
             />
           );
         },
@@ -732,6 +771,7 @@ export function DataGrid({
     return [...leadingColumns, ...dataColumns];
   }, [
     onRowClick,
+    isOracle,
     result?.columns,
     t,
     foreignKeyMap,
@@ -798,7 +838,7 @@ export function DataGrid({
     readOnly,
     mutationsSupported,
     sandboxMode,
-    onSandboxDelete,
+    onSandboxDelete: isOracle ? undefined : onSandboxDelete,
     onRowsDeleted,
   });
 
@@ -852,7 +892,7 @@ export function DataGrid({
     tableName,
   });
 
-  const { exportToFile } = useDataGridExport({
+  const { exportToFile, exportExcel } = useDataGridExport({
     rows,
     getSelectedRows,
     result,
@@ -910,6 +950,7 @@ export function DataGrid({
     Boolean(tableName) &&
     Boolean(onServerColumnFiltersChange);
   const canGenerateData =
+    !isOracle &&
     isFeatureEnabled('data_generator') &&
     !readOnly &&
     mutationsSupported &&
@@ -1011,7 +1052,8 @@ export function DataGrid({
 
   const hasBulkEditUnlimited = isFeatureEnabled('bulk_edit_unlimited');
   const canBulkEdit = Boolean(
-    sessionId &&
+    !isOracle &&
+      sessionId &&
       namespace &&
       tableName &&
       primaryKey &&
@@ -1032,7 +1074,7 @@ export function DataGrid({
         <DataGridHeader
           selectedCount={selectedCount}
           totalRows={totalRows}
-          canDelete={canDelete}
+          canDelete={!isOracle && canDelete}
           deleteDisabled={deleteDisabled}
           isDeleting={isDeleting}
           onDelete={handleDelete}
@@ -1052,6 +1094,7 @@ export function DataGrid({
           setGlobalFilter={setGlobalFilter}
           searchInputRef={searchInputRef}
           copyToClipboard={copyToClipboard}
+          onExcelExport={isWeb ? undefined : exportExcel}
           onStreamingExport={canStreamExport ? () => setStreamingDialogOpen(true) : undefined}
           onShareExport={canStreamExport ? () => setShareDialogOpen(true) : undefined}
           copied={!!copied}
@@ -1075,6 +1118,7 @@ export function DataGrid({
               : undefined
           }
           searchScope={isServerSideMode ? searchScope : undefined}
+          serverSearch={isServerSideMode}
         />
       </div>
 
@@ -1254,6 +1298,13 @@ export function DataGrid({
           pendingUpdate && primaryKey?.length
             ? primaryKey
                 .map(pk => `${pk}=${formatValue(pendingUpdate.row[pk] ?? null)}`)
+                .concat(
+                  isOracle
+                    ? [
+                        `${formatValue(pendingUpdate.originalValue).slice(0, 120)} → ${formatValue(pendingUpdate.value).slice(0, 120)}`,
+                      ]
+                    : []
+                )
                 .join(' | ')
             : undefined
         }

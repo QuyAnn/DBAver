@@ -4,6 +4,7 @@ import type { SqlLanguage } from 'sql-formatter';
 import { Driver } from '../connection/drivers';
 
 const DIALECT_MAP: Record<Driver, SqlLanguage> = {
+  [Driver.Oracle]: 'plsql',
   [Driver.Cassandra]: 'sql',
   [Driver.ScyllaDb]: 'sql',
   [Driver.Keyspaces]: 'sql',

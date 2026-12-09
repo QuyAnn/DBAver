@@ -1,0 +1,87 @@
+name: DBAver Oracle Free smoke test
+
+on:
+  push:
+    branches: [feature/dbeaver-style-data-editor]
+    paths:
+      - '.github/workflows/dbaver-oracle-smoke.yml'
+      - 'src-tauri/crates/qore-drivers/**'
+      - 'src-tauri/Cargo.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbaver-oracle-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle-free:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env:
+          ORACLE_RANDOM_PASSWORD: 'true'
+        ports:
+          - 1521/tcp
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DBAVER_ORACLE_HOST: 127.0.0.1
+      DBAVER_ORACLE_SERVICE: FREEPDB1
+      DBAVER_ORACLE_SCHEMA: DBAVER_FIXTURE
+      DBAVER_ORACLE_USERNAME: dbaver_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+      - name: Seed isolated Oracle fixtures
+        env:
+          ORACLE_CONTAINER: ${{ job.services.oracle.id }}
+        shell: bash
+        run: |
+          # Generate a unique credential for this disposable test database only.
+          fixture_password="Smoke_$(openssl rand -hex 16)"
+          printf '::add-mask::%s\n' "$fixture_password"
+          printf 'DBAVER_ORACLE_PASSWORD=%s\n' "$fixture_password" >> "$GITHUB_ENV"
+          docker exec -i "$ORACLE_CONTAINER" sqlplus -L -s / as sysdba <<SQL
+          SET ECHO OFF
+          WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+          WHENEVER OSERROR EXIT FAILURE ROLLBACK
+          ALTER SESSION SET CONTAINER = FREEPDB1;
+          CREATE USER dbaver_fixture IDENTIFIED BY "$fixture_password"
+              DEFAULT TABLESPACE USERS QUOTA 10M ON USERS;
+          GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW TO dbaver_fixture;
+          CONNECT dbaver_fixture/"$fixture_password"@//localhost:1521/FREEPDB1
+          CREATE VIEW DBAVER_FIXTURE AS
+              SELECT 1 AS ID, 'other' AS LABEL FROM DUAL UNION ALL
+              SELECT 2, 'demo one' FROM DUAL UNION ALL
+              SELECT 3, 'demo two' FROM DUAL;
+          CREATE TABLE DBAVER_EDIT_FIXTURE (
+              TENANT_ID NUMBER NOT NULL, ID NUMBER NOT NULL,
+              LABEL VARCHAR2(120), AMOUNT NUMBER, PRIMARY KEY (TENANT_ID, ID)
+          );
+          INSERT INTO DBAVER_EDIT_FIXTURE VALUES (1, 1, 'original', 0);
+          INSERT INTO DBAVER_EDIT_FIXTURE VALUES (2, 1, 'other', 0);
+          COMMIT;
+          EXIT SUCCESS
+          SQL
+      - name: Verify browsing and grid updates on Oracle Free
+        env:
+          DBAVER_ORACLE_PORT: ${{ job.services.oracle.ports['1521'] }}
+        shell: bash
+        run: |
+          args=(--locked --manifest-path src-tauri/Cargo.toml -p qore-drivers --no-default-features --features driver-oracle --lib)
+          tests=$(cargo test "${args[@]}" oracle_free_live_ -- --ignored --list)
+          grep -q 'oracle_free_live_read_only_flow: test$' <<<"$tests"
+          grep -q 'oracle_free_live_grid_edit: test$' <<<"$tests"
+          cargo test "${args[@]}" oracle_free_live_ -- --ignored --test-threads=1

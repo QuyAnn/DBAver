@@ -61,7 +61,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new() -> Self {
-        let service = ServiceContext::new();
+        let service = ServiceContext::oracle_desktop();
 
         let data_dir = paths::app_data_dir();
         let export_pipeline = Arc::new(ExportPipeline::new());
@@ -313,6 +313,7 @@ pub fn run() {
             // Export
             commands::export::start_export,
             commands::export::cancel_export,
+            commands::grid_workbook::encode_grid_workbook,
             // Share
             commands::share::share_prepare_export,
             commands::share::share_cleanup_export,

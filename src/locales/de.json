@@ -230,6 +230,9 @@
     "installFailed": "Update konnte nicht installiert werden."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Dienstname"
+    },
     "selectDriver": "Treiber auswählen",
     "configureConnection": "Verbindung konfigurieren",
     "validationError": "Bitte füllen Sie alle Pflichtfelder aus",
@@ -1387,6 +1390,21 @@
     "rowCount": "{{count}} Zeile(n)",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "Anwenden",
+    "clear": "WHERE-Filter löschen",
+    "search": "Tabellendaten durchsuchen…",
+    "clearSearch": "Suche löschen",
+    "filterByValue": "Nach diesem Wert filtern",
+    "active": "Angewendet",
+    "hint": "Bedingungen mit AND verbinden. Nutze =, <>, <, <=, >, >=, LIKE oder IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Verwende einen unterstützten Vergleich und setze Text in einfache Anführungszeichen.",
+      "column": "Verwende eine sichtbare Spalte. Namen mit Leerzeichen brauchen doppelte Anführungszeichen.",
+      "number": "Diese Zahl kann nicht ohne Rundung übertragen werden.",
+      "limit": "Höchstens 16 Bedingungen und 4096 Zeichen."
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "Primärschlüssel",
@@ -1460,6 +1478,9 @@
     "downloadJSON": "Als JSON-Datei herunterladen",
     "streamingExport": "Streaming-Export",
     "exportAllRows": "Alle Zeilen exportieren",
+    "saveSelectionExcel": "Ausgewählte Zeilen als Excel speichern",
+    "saveLoadedExcel": "Geladene Zeilen als Excel speichern",
+    "excelExportTooLarge": "Der Excel-Export ist zu groß. Wählen Sie weniger Zeilen aus.",
     "noDataToExport": "Keine Daten zum Exportieren",
     "exportSuccess": "{{count}} Zeile(n) exportiert nach {{path}}",
     "exportError": "Daten konnten nicht exportiert werden",

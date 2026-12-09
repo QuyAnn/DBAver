@@ -69,6 +69,7 @@ all-drivers = [
     "driver-mysql",
     "driver-neon",
     "driver-opensearch",
+    "driver-oracle",
     "driver-planetscale",
     "driver-postgres",
     "driver-redis",
@@ -103,6 +104,7 @@ driver-mongodb = ["qore-drivers/driver-mongodb"]
 driver-motherduck = ["qore-drivers/driver-motherduck"]
 driver-mysql = ["qore-drivers/driver-mysql"]
 driver-neon = ["qore-drivers/driver-neon"]
+driver-oracle = ["qore-drivers/driver-oracle"]
 driver-opensearch = ["qore-drivers/driver-opensearch"]
 driver-planetscale = ["qore-drivers/driver-planetscale"]
 driver-postgres = ["qore-drivers/driver-postgres"]

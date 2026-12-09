@@ -36,6 +36,7 @@ import { onTableChange } from '@/lib/events/tableEvents';
 import { UI_EVENT_REFRESH_TABLE } from '@/lib/events/uiEvents';
 import { type SearchMode, searchCost } from '@/lib/query/indexCost';
 import { defaultSearchColumns } from '@/lib/query/searchScope';
+import { parseTableWhere } from '@/lib/query/tableWhere';
 import {
   acknowledgeSandboxChanges,
   activateSandbox,
@@ -84,6 +85,7 @@ import { ResultsViewer } from '../Results/ResultsViewer';
 import { IndexDialog } from '../Schema/IndexDialog';
 import { CacheBadge } from './CacheBadge';
 import { ContentBreadcrumb } from './ContentBreadcrumb';
+import { TableWhereBar } from './TableWhereBar';
 
 const RowModal = lazy(() => import('./RowModal').then(module => ({ default: module.RowModal })));
 const HypertableInfoSection = lazy(() =>
@@ -226,6 +228,19 @@ export function TableBrowser({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  const whereKey = JSON.stringify([sessionId, namespace.database, namespace.schema, tableName]);
+  const [where, setWhere] = useState(() => ({
+    key: whereKey,
+    draft: '',
+    applied: '',
+    filters: [] as ColumnFilter[],
+    error: undefined as string | undefined,
+  }));
+  if (where.key !== whereKey) {
+    setWhere({ key: whereKey, draft: '', applied: '', filters: [], error: undefined });
+  }
+  const whereFilters = where.key === whereKey ? where.filters : undefined;
+
   // Column filters
   const [serverColumnFilters, setServerColumnFilters] = useState<ColumnFilter[]>([]);
 
@@ -245,12 +260,14 @@ export function TableBrowser({
       });
     }
 
+    if (whereFilters) filters.push(...whereFilters);
+
     if (serverColumnFilters.length > 0) {
       filters.push(...serverColumnFilters);
     }
 
     return filters.length > 0 ? filters : undefined;
-  }, [relationFilter, serverColumnFilters]);
+  }, [relationFilter, serverColumnFilters, whereFilters]);
 
   const handleServerSearchChange = useCallback((term: string) => {
     setSearchTerm(prev => (prev !== term ? term : prev));
@@ -273,15 +290,18 @@ export function TableBrowser({
   const [rowModalRequested, setRowModalRequested] = useState(false);
   const [modalMode, setModalMode] = useState<'insert' | 'update'>('insert');
   const [selectedRow, setSelectedRow] = useState<Record<string, Value> | undefined>(undefined);
-  const mutationsSupported = driverCapabilities?.mutations ?? true;
+  const isOracle = driver === Driver.Oracle;
 
   // Document editor state
   const isDocument = isDocumentDatabase(driver);
+  const supportsWhere = getDriverMetadata(driver).supportsSQL && !isDocument;
 
   const streamingExportQuery = useMemo(() => {
-    if (!namespace || !tableName || relationFilter) return undefined;
+    if (!driverCapabilities?.streaming || !namespace || !tableName || relationFilter) {
+      return undefined;
+    }
     return buildStreamingExportQuery(driver, namespace, tableName);
-  }, [driver, namespace, tableName, relationFilter]);
+  }, [driverCapabilities?.streaming, driver, namespace, tableName, relationFilter]);
 
   const [docEditorOpen, setDocEditorOpen] = useState(false);
   const [docEditorMode, setDocEditorMode] = useState<'insert' | 'edit'>('insert');
@@ -290,6 +310,9 @@ export function TableBrowser({
 
   // Sandbox state
   const [sandboxActive, setSandboxActive] = useState(() => isSandboxActive(sessionId));
+  const mutationsSupported = isOracle
+    ? driverCapabilities?.mutations === true && !sandboxActive
+    : (driverCapabilities?.mutations ?? true);
   const [sandboxChanges, setSandboxChanges] = useState<SandboxChange[]>([]);
   const [changesPanelOpen, setChangesPanelOpen] = useState(false);
   const [migrationPreviewOpen, setMigrationPreviewOpen] = useState(false);
@@ -435,6 +458,27 @@ export function TableBrowser({
       cancelled = true;
     };
   }, [schemaCache, namespace, tableName]);
+
+  const applyWhere = (source: string) => {
+    const masked = new Set(
+      data?.columns.filter(column => column.masked).map(column => column.name)
+    );
+    const columns = (schema?.columns ?? data?.columns ?? [])
+      .map(column => column.name)
+      .filter(name => !masked.has(name));
+    const parsed = parseTableWhere(source, columns);
+    setWhere(current => {
+      if ('error' in parsed) return { ...current, draft: source, error: parsed.error };
+      const applied = source.trim();
+      return {
+        ...current,
+        draft: source,
+        applied,
+        filters: applied === current.applied ? current.filters : parsed.filters,
+        error: undefined,
+      };
+    });
+  };
 
   // Analytics tracking
   useEffect(() => {
@@ -724,6 +768,7 @@ export function TableBrowser({
   const displayName = namespace.schema ? `${namespace.schema}.${tableName}` : tableName;
 
   const handleInsertClick = useCallback(() => {
+    if (isOracle) return;
     if (readOnly) {
       toast.error(t('environment.blocked'));
       return;
@@ -744,7 +789,7 @@ export function TableBrowser({
     setSelectedRow(undefined);
     setRowModalRequested(true);
     setIsModalOpen(true);
-  }, [isDocument, mutationsSupported, readOnly, t]);
+  }, [isDocument, isOracle, mutationsSupported, readOnly, t]);
 
   const handleResultsRowClick = useCallback(
     (row: Record<string, Value>) => {
@@ -805,16 +850,18 @@ export function TableBrowser({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <SandboxToggle
-            sessionId={sessionId}
-            environment={environment}
-            onToggle={active => {
-              setSandboxActive(active);
-              if (active) {
-                setChangesPanelOpen(true);
-              }
-            }}
-          />
+          {(!isOracle || sandboxActive) && (
+            <SandboxToggle
+              sessionId={sessionId}
+              environment={environment}
+              onToggle={active => {
+                setSandboxActive(active);
+                if (active) {
+                  setChangesPanelOpen(true);
+                }
+              }}
+            />
+          )}
 
           {sandboxActive && sandboxChanges.length > 0 && (
             <Button
@@ -827,23 +874,25 @@ export function TableBrowser({
             </Button>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5"
-            disabled={readOnly || !mutationsSupported}
-            title={
-              readOnly
-                ? t('environment.blocked')
-                : !mutationsSupported
-                  ? t('grid.mutationsNotSupported')
-                  : undefined
-            }
-            onClick={handleInsertClick}
-          >
-            <Plus size={14} />
-            {t('common.insert')}
-          </Button>
+          {!isOracle && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5"
+              disabled={readOnly || !mutationsSupported}
+              title={
+                readOnly
+                  ? t('environment.blocked')
+                  : !mutationsSupported
+                    ? t('grid.mutationsNotSupported')
+                    : undefined
+              }
+              onClick={handleInsertClick}
+            >
+              <Plus size={14} />
+              {t('common.insert')}
+            </Button>
+          )}
           {onOpenTimeTravel && (
             <Button
               variant="ghost"
@@ -930,6 +979,17 @@ export function TableBrowser({
         </div>
       </div>
 
+      {activeTab === 'data' && supportsWhere && (schema || data) && (
+        <TableWhereBar
+          draft={where.draft}
+          applied={where.applied}
+          error={where.error}
+          onChange={draft => setWhere(current => ({ ...current, draft, error: undefined }))}
+          onApply={() => applyWhere(where.draft)}
+          onClear={() => applyWhere('')}
+        />
+      )}
+
       {/* Content */}
       <div data-tour="table-data" className="flex-1 overflow-auto p-4">
         {loading && !data ? (
@@ -968,7 +1028,9 @@ export function TableBrowser({
             sandboxDeleteDisplay={sandboxPrefs.deleteDisplay}
             onSandboxUpdate={handleSandboxUpdate}
             onSandboxDelete={handleSandboxDelete}
-            exportQuery={streamingExportQuery}
+            exportQuery={
+              infiniteScrollFilters?.length || searchTerm ? undefined : streamingExportQuery
+            }
             exportNamespace={namespace}
             infiniteScrollTotalRows={totalRows}
             infiniteScrollTotalRowsSource={totalRowsSource}
@@ -992,7 +1054,15 @@ export function TableBrowser({
             serverSearchTerm={searchTerm}
             onServerSearchChange={handleServerSearchChange}
             onServerColumnFiltersChange={handleServerColumnFiltersChange}
-            onRowClick={handleResultsRowClick}
+            onFilterByCell={
+              supportsWhere
+                ? condition =>
+                    applyWhere(
+                      where.draft.trim() ? `${where.draft.trim()} AND ${condition}` : condition
+                    )
+                : undefined
+            }
+            onRowClick={isOracle ? undefined : handleResultsRowClick}
             database={namespace.database}
             collection={tableName}
             onEditDocument={handleEditDocument}

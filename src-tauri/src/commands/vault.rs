@@ -309,9 +309,16 @@ pub async fn save_connection(
     app: AppHandle,
     state: State<'_, SharedState>,
     ws_manager: State<'_, SharedWorkspaceManager>,
-    input: SaveConnectionInput,
+    mut input: SaveConnectionInput,
 ) -> Result<VaultResponse, String> {
     let app_state = state.lock().await;
+    if app_state.registry.get(&input.driver).is_none() {
+        return Ok(VaultResponse {
+            success: false,
+            error: Some("This build supports Oracle connections only".to_string()),
+        });
+    }
+    input.read_only = true;
 
     if app_state.vault_lock.is_locked() {
         return Ok(VaultResponse {
@@ -608,6 +615,7 @@ pub async fn list_saved_connections(
     if let Some(ws_store) = workspace_store {
         return ws_store
             .list_connections()
+            .map(oracle_connections)
             .map_err(|e| e.sanitized_message());
     }
 
@@ -616,7 +624,17 @@ pub async fn list_saved_connections(
 
     storage
         .list_connections_full()
+        .map(oracle_connections)
         .map_err(|e| e.sanitized_message())
+}
+
+fn oracle_connections(mut connections: Vec<SavedConnection>) -> Vec<SavedConnection> {
+    // Old workspace profiles remain in storage, but may not be opened by DBAver.
+    connections.retain(|connection| connection.driver == "oracle");
+    for connection in &mut connections {
+        connection.read_only = true;
+    }
+    connections
 }
 
 #[tauri::command]

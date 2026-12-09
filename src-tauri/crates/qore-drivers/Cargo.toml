@@ -35,6 +35,8 @@ rust_decimal = { workspace = true }
 bigdecimal = { workspace = true }
 
 # Database drivers
+oracledb = { version = "=26.0.0-beta.6", optional = true }
+sqlparser = { workspace = true, optional = true }
 sqlx = { workspace = true, optional = true }
 mongodb = { workspace = true, optional = true }
 redis = { workspace = true, optional = true }
@@ -91,6 +93,7 @@ all-drivers = [
     "driver-mysql",
     "driver-neon",
     "driver-opensearch",
+    "driver-oracle",
     "driver-planetscale",
     "driver-postgres",
     "driver-redis",
@@ -125,6 +128,7 @@ driver-mongodb = ["dep:futures", "dep:mongodb"]
 driver-motherduck = ["sqlx-postgres"]
 driver-mysql = ["sqlx-mysql"]
 driver-neon = ["sqlx-postgres"]
+driver-oracle = ["dep:oracledb", "dep:sqlparser"]
 driver-opensearch = ["dep:reqwest"]
 driver-planetscale = ["sqlx-mysql"]
 driver-postgres = ["sqlx-postgres"]

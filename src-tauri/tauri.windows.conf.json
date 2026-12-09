@@ -1,9 +1,9 @@
 {
-  "identifier": "com.rapha.qoredb",
+  "identifier": "com.quyann.dbaver",
   "app": {
     "windows": [
       {
-        "title": "QoreDB",
+        "title": "DBAver",
         "width": 1280,
         "height": 800,
         "decorations": false

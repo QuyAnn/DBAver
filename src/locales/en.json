@@ -258,6 +258,9 @@
     "installFailed": "Failed to install update."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Service name"
+    },
     "selectDriver": "Select a driver",
     "configureConnection": "Configure Connection",
     "validationError": "Please fill in all required fields",
@@ -1422,6 +1425,21 @@
     "rowCount": "{{count}} row(s)",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "Apply",
+    "clear": "Clear WHERE filter",
+    "search": "Search table data…",
+    "clearSearch": "Clear search",
+    "filterByValue": "Filter by this value",
+    "active": "Applied",
+    "hint": "Conditions joined by AND. Use =, <>, <, <=, >, >=, LIKE or IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Use a supported comparison, and put text in single quotes.",
+      "column": "Use a visible column from this table. Double-quote names with spaces.",
+      "number": "This number cannot be passed without rounding.",
+      "limit": "Use at most 16 conditions and 4,096 characters."
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "Primary key",
@@ -1495,6 +1513,9 @@
     "downloadJSON": "Download as JSON file",
     "streamingExport": "Streaming export",
     "exportAllRows": "Export all rows",
+    "saveSelectionExcel": "Save selected rows to Excel",
+    "saveLoadedExcel": "Save loaded rows to Excel",
+    "excelExportTooLarge": "The Excel export is too large. Select fewer rows.",
     "noDataToExport": "No data to export",
     "exportSuccess": "Exported {{count}} row(s) to {{path}}",
     "exportError": "Failed to export data",

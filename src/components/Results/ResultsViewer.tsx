@@ -64,6 +64,7 @@ interface ResultsViewerProps {
   serverSearchTerm?: string;
   onServerSearchChange?: (search: string) => void;
   onServerColumnFiltersChange?: (filters: ColumnFilter[]) => void;
+  onFilterByCell?: (condition: string) => void;
   sandboxMode?: boolean;
   pendingChanges?: SandboxChange[];
   sandboxDeleteDisplay?: SandboxDeleteDisplay;
@@ -124,6 +125,7 @@ export const ResultsViewer = memo(function ResultsViewer({
   serverSearchTerm,
   onServerSearchChange,
   onServerColumnFiltersChange,
+  onFilterByCell,
   sandboxMode,
   pendingChanges,
   sandboxDeleteDisplay,
@@ -221,6 +223,7 @@ export const ResultsViewer = memo(function ResultsViewer({
         serverSearchTerm={serverSearchTerm}
         onServerSearchChange={onServerSearchChange}
         onServerColumnFiltersChange={onServerColumnFiltersChange}
+        onFilterByCell={onFilterByCell}
         sandboxMode={sandboxMode}
         pendingChanges={pendingChanges}
         sandboxDeleteDisplay={sandboxDeleteDisplay}

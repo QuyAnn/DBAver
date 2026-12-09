@@ -11,11 +11,17 @@ describe('driver picker order', () => {
     expect(groups).toEqual(DATA_MODEL_ORDER.filter(m => models.includes(m)));
   });
 
-  it('opens with the mainstream engines', () => {
+  it('keeps Oracle first and the upstream engines in order', () => {
     const head = Object.values(DRIVERS)
-      .slice(0, 4)
+      .slice(0, 5)
       .map(meta => meta.id);
 
-    expect(head).toEqual([Driver.Postgres, Driver.Mysql, Driver.Sqlite, Driver.SqlServer]);
+    expect(head).toEqual([
+      Driver.Oracle,
+      Driver.Postgres,
+      Driver.Mysql,
+      Driver.Sqlite,
+      Driver.SqlServer,
+    ]);
   });
 });

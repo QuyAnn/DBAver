@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { Check, Link2, Loader2, X } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, Loader2, X } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ProductionConfirmDialog } from '@/components/Guard/ProductionConfirmDialog';
@@ -13,13 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { DocumentationLink } from '@/components/ui/documentation-link';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Switch } from '@/components/ui/switch';
-import { supportsConnectionUrl } from '@/lib/connection/connectionUrls';
 import { DRIVER_ICONS, DRIVER_LABELS } from '@/lib/connection/drivers';
 import { emitUiEvent, UI_EVENT_CONNECTIONS_CHANGED } from '@/lib/events/uiEvents';
-import { getDriverDocsPath } from '@/lib/externalLinks';
 import { EMPTY_MASKING, normalizeMasking, removesMasking } from '@/lib/masking';
 import { captureWorkspaceScope, useWorkspaceStore } from '@/lib/stores/workspaceStore';
 import {
@@ -29,11 +25,8 @@ import {
   saveConnection,
   testConnection,
 } from '@/lib/tauri';
-import { cn } from '@/lib/utils';
 import { AdvancedSection } from './connection-modal/AdvancedSection';
 import { BasicSection } from './connection-modal/BasicSection';
-import { ConnectionTemplatePicker } from './connection-modal/ConnectionTemplatePicker';
-import { DriverPicker } from './connection-modal/DriverPicker';
 import { MaskingSection } from './connection-modal/MaskingSection';
 import {
   buildConnectionConfig,
@@ -41,7 +34,6 @@ import {
   buildSavedConnection,
   getMissingRequirements,
 } from './connection-modal/mappers';
-import { UrlInput } from './connection-modal/UrlSection';
 import { useConnectionForm } from './connection-modal/useConnectionForm';
 
 interface ConnectionModalProps {
@@ -85,49 +77,26 @@ export function ConnectionModal({
   const {
     formData,
     handleChange: setField,
-    handleDriverChange,
-    applyParsedConfig,
     isValid,
   } = useConnectionForm({ isOpen, editConnection, editPassword });
   const [testing, setTesting] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [testResult, setTestResult] = useState<'success' | 'error' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [urlParsed, setUrlParsed] = useState(false);
   const [maskingConfirmOpen, setMaskingConfirmOpen] = useState(false);
-  const useUrlLabelId = useId();
-
-  const [step, setStep] = useState<'driver' | 'form'>('driver');
 
   const isEditMode = !!editConnection;
 
   useEffect(() => {
     if (isOpen) {
-      setStep(isEditMode ? 'form' : 'driver');
       setTesting(false);
       setConnecting(false);
       setTestResult(null);
       setError(null);
-      setUrlParsed(false);
     }
-  }, [isOpen, isEditMode]);
+  }, [isOpen]);
 
-  const hideConnectionFields = formData.useUrl && urlParsed;
   const missingRequirements = getMissingRequirements(formData);
-
-  function handleDriverSelect(nextDriver: Parameters<typeof handleDriverChange>[0]) {
-    handleDriverChange(nextDriver);
-    setUrlParsed(false);
-    setTestResult(null);
-    setError(null);
-    setStep('form');
-  }
-
-  function handleBackToDriver() {
-    setStep('driver');
-    setTestResult(null);
-    setError(null);
-  }
 
   function handleChange(
     field: Parameters<typeof setField>[0],
@@ -136,15 +105,7 @@ export function ConnectionModal({
     setField(field, value);
     setTestResult(null);
     setError(null);
-    // Reset URL
-    if (field === 'useUrl' && !value) {
-      setUrlParsed(false);
-    }
   }
-
-  const handleParseStatusChange = useCallback((isParsed: boolean) => {
-    setUrlParsed(isParsed);
-  }, []);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -296,171 +257,81 @@ export function ConnectionModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-        <DialogContent
-          disableExitAnimation
-          className={cn('max-w-xl duration-200', step === 'driver' ? 'max-w-3xl' : 'max-w-xl')}
-        >
+        <DialogContent disableExitAnimation className="max-w-xl duration-200">
           <DialogHeader>
             <DialogTitle>
-              {isEditMode
-                ? t('connection.modalTitleEdit')
-                : step === 'driver'
-                  ? t('connection.selectDriver')
-                  : t('connection.configureConnection')}
+              {isEditMode ? t('connection.modalTitleEdit') : t('connection.configureConnection')}
             </DialogTitle>
           </DialogHeader>
-
-          {step === 'driver' ? (
-            <div className="py-6">
-              <DriverPicker
-                driver={formData.driver}
-                isEditMode={isEditMode}
-                onChange={handleDriverSelect}
-              />
-              <div className="mt-6 flex justify-end">
-                <Button variant="outline" onClick={requestClose}>
-                  {t('connection.cancel')}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="contents">
-              <ScrollArea className="max-h-[75vh]" hideScrollbar>
-                <div className="grid gap-4 py-4">
-                  {/* Driver Header with URL toggle */}
-                  <div className="flex items-center justify-between p-3 rounded-md bg-muted/30 border border-border">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded p-1 bg-background border border-border flex items-center justify-center">
-                        <img
-                          src={`/databases/sm/${DRIVER_ICONS[formData.driver]}`}
-                          alt={DRIVER_LABELS[formData.driver]}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                      <span className="text-sm font-semibold">
-                        {DRIVER_LABELS[formData.driver]}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <DocumentationLink path={getDriverDocsPath(formData.driver)} />
-                      {/* URL Mode Toggle */}
-                      {!isEditMode && supportsConnectionUrl(formData.driver) && (
-                        <div className="flex items-center gap-2">
-                          <Link2
-                            size={14}
-                            className={cn(
-                              'transition-colors',
-                              formData.useUrl ? 'text-primary' : 'text-muted-foreground'
-                            )}
-                          />
-                          <span
-                            id={useUrlLabelId}
-                            className={cn(
-                              'text-xs transition-colors',
-                              formData.useUrl ? 'text-primary font-medium' : 'text-muted-foreground'
-                            )}
-                          >
-                            URL
-                          </span>
-                          <Switch
-                            checked={formData.useUrl}
-                            onCheckedChange={checked => handleChange('useUrl', checked)}
-                            aria-labelledby={useUrlLabelId}
-                            className="scale-90"
-                          />
-                        </div>
-                      )}
-
-                      {!isEditMode && supportsConnectionUrl(formData.driver) && (
-                        <div className="w-px h-6 bg-border" />
-                      )}
-
-                      {!isEditMode && (
-                        <Button variant="ghost" size="sm" onClick={handleBackToDriver}>
-                          {t('connection.changeDriver')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* URL Input */}
-                  {formData.useUrl && !isEditMode && supportsConnectionUrl(formData.driver) && (
-                    <div className="rounded-md border border-border bg-background p-4">
-                      <UrlInput
-                        formData={formData}
-                        onChange={handleChange}
-                        onParsedConfig={applyParsedConfig}
-                        onParseStatusChange={handleParseStatusChange}
+          <form onSubmit={handleSubmit} className="contents">
+            <ScrollArea className="max-h-[75vh]" hideScrollbar>
+              <div className="grid gap-4 py-4">
+                {/* Oracle connection header */}
+                <div className="flex items-center justify-between p-3 rounded-md bg-muted/30 border border-border">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded p-1 bg-background border border-border flex items-center justify-center">
+                      <img
+                        src={`/databases/sm/${DRIVER_ICONS[formData.driver]}`}
+                        alt={DRIVER_LABELS[formData.driver]}
+                        className="w-full h-full object-contain"
                       />
                     </div>
-                  )}
-
-                  {!isEditMode && (!formData.useUrl || !supportsConnectionUrl(formData.driver)) && (
-                    <ConnectionTemplatePicker driver={formData.driver} onApply={handleChange} />
-                  )}
-
-                  <BasicSection
-                    formData={formData}
-                    onChange={handleChange}
-                    hideConnectionFields={hideConnectionFields}
-                  />
-                  <AdvancedSection
-                    formData={formData}
-                    onChange={handleChange}
-                    hideUrlDerivedFields={hideConnectionFields}
-                  />
-                  <MaskingSection
-                    masking={formData.masking}
-                    onChange={next => handleChange('masking', next)}
-                  />
-
-                  {error && (
-                    <div className="p-3 rounded-md bg-error/10 border border-error/20 text-error text-sm flex items-center gap-2">
-                      <X size={14} />
-                      {error}
-                    </div>
-                  )}
-                  {testResult === 'success' && (
-                    <div className="p-3 rounded-md bg-success/10 border border-success/20 text-success text-sm flex items-center gap-2">
-                      <Check size={14} />
-                      {t('connection.testSuccess')}
-                    </div>
-                  )}
-                  {!error && missingRequirements.length > 0 && (
-                    <div className="p-3 rounded-md bg-muted/40 border border-border text-muted-foreground text-xs">
-                      {t('connection.missingRequired')}{' '}
-                      <span className="text-foreground">
-                        {missingRequirements.map(key => t(key)).join(', ')}
-                      </span>
-                    </div>
-                  )}
+                    <span className="text-sm font-semibold">{DRIVER_LABELS[formData.driver]}</span>
+                  </div>
                 </div>
-              </ScrollArea>
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={requestClose}>
-                  {t('connection.cancel')}
+                <BasicSection formData={formData} onChange={handleChange} />
+                <AdvancedSection formData={formData} onChange={handleChange} />
+                <MaskingSection
+                  masking={formData.masking}
+                  onChange={next => handleChange('masking', next)}
+                />
+
+                {error && (
+                  <div className="p-3 rounded-md bg-error/10 border border-error/20 text-error text-sm flex items-center gap-2">
+                    <X size={14} />
+                    {error}
+                  </div>
+                )}
+                {testResult === 'success' && (
+                  <div className="p-3 rounded-md bg-success/10 border border-success/20 text-success text-sm flex items-center gap-2">
+                    <Check size={14} />
+                    {t('connection.testSuccess')}
+                  </div>
+                )}
+                {!error && missingRequirements.length > 0 && (
+                  <div className="p-3 rounded-md bg-muted/40 border border-border text-muted-foreground text-xs">
+                    {t('connection.missingRequired')}{' '}
+                    <span className="text-foreground">
+                      {missingRequirements.map(key => t(key)).join(', ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={requestClose}>
+                {t('connection.cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="transition-all"
+                onClick={handleTestConnection}
+                disabled={!isValid || testing}
+              >
+                {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t('connection.test')}
+              </Button>
+              <div title={!isValid ? t('connection.validationError') : undefined}>
+                <Button type="submit" disabled={!isValid || connecting}>
+                  {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isEditMode ? t('connection.saveChanges') : t('connection.saveConnect')}
                 </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="transition-all"
-                  onClick={handleTestConnection}
-                  disabled={!isValid || testing}
-                >
-                  {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {t('connection.test')}
-                </Button>
-                <div title={!isValid ? t('connection.validationError') : undefined}>
-                  <Button type="submit" disabled={!isValid || connecting}>
-                    {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isEditMode ? t('connection.saveChanges') : t('connection.saveConnect')}
-                  </Button>
-                </div>
-              </DialogFooter>
-            </form>
-          )}
+              </div>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       <ProductionConfirmDialog

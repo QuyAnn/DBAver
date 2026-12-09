@@ -230,6 +230,9 @@
     "installFailed": "업데이트 설치에 실패했습니다."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "서비스 이름"
+    },
     "selectDriver": "드라이버 선택",
     "configureConnection": "연결 구성",
     "validationError": "모든 필수 항목을 입력해 주세요",
@@ -1375,6 +1378,21 @@
     "rowCount": "{{count}}개 행",
     "timeMs": "{{time}}ms"
   },
+  "tableWhere": {
+    "apply": "적용",
+    "clear": "WHERE 필터 지우기",
+    "search": "테이블 데이터 검색…",
+    "clearSearch": "검색 지우기",
+    "filterByValue": "이 값으로 필터링",
+    "active": "적용됨",
+    "hint": "조건을 AND로 연결하세요. =, <>, <, <=, >, >=, LIKE 및 IS [NOT] NULL을 지원합니다.",
+    "errors": {
+      "syntax": "지원하는 비교 연산자를 사용하고 텍스트는 작은따옴표로 묶으세요.",
+      "column": "이 테이블의 표시 열을 사용하세요. 공백이 있는 이름은 큰따옴표로 묶으세요.",
+      "number": "이 숫자는 반올림 없이 전달할 수 없습니다.",
+      "limit": "최대 16개 조건과 4096자까지 사용할 수 있습니다."
+    }
+  },
   "grid": {
     "columnIndicators": {
       "primaryKey": "기본 키",
@@ -1448,6 +1466,9 @@
     "downloadJSON": "JSON 파일로 다운로드",
     "streamingExport": "스트리밍 내보내기",
     "exportAllRows": "모든 행 내보내기",
+    "saveSelectionExcel": "선택한 행을 Excel로 저장",
+    "saveLoadedExcel": "불러온 행을 Excel로 저장",
+    "excelExportTooLarge": "Excel 내보내기 용량이 너무 큽니다. 선택한 행 수를 줄이세요.",
     "noDataToExport": "내보낼 데이터가 없습니다",
     "exportSuccess": "{{count}}개 행을 {{path}}(으)로 내보냈습니다",
     "exportError": "데이터 내보내기에 실패했습니다",

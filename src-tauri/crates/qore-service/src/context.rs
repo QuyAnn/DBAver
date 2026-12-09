@@ -3,6 +3,8 @@
 use std::sync::Arc;
 
 use qore_core::DriverRegistry;
+#[cfg(feature = "driver-oracle")]
+use qore_drivers::drivers::oracle::OracleDriver;
 #[cfg(any(feature = "driver-cassandra", feature = "driver-scylladb"))]
 use qore_drivers::drivers::cassandra::CassandraDriver;
 #[cfg(feature = "driver-snowflake")]
@@ -90,6 +92,8 @@ impl ServiceContext {
     pub fn new() -> Self {
         #[allow(unused_mut)]
         let mut registry = DriverRegistry::new();
+        #[cfg(feature = "driver-oracle")]
+        registry.register(Arc::new(OracleDriver::default()));
         #[cfg(feature = "driver-postgres")]
         registry.register(Arc::new(PostgresDriver::new()));
         #[cfg(feature = "driver-mysql")]
@@ -159,6 +163,19 @@ impl ServiceContext {
         #[cfg(feature = "driver-opensearch")]
         registry.register(Arc::new(OpenSearchDriver::new()));
 
+        Self::with_registry(registry)
+    }
+
+    /// The DBAver desktop only exposes Oracle. Retain the shared upstream
+    /// registry for the standalone QoreDB tooling and its regression suite.
+    #[cfg(feature = "driver-oracle")]
+    pub fn oracle_desktop() -> Self {
+        let mut registry = DriverRegistry::new();
+        registry.register(Arc::new(OracleDriver::default()));
+        Self::with_registry(registry)
+    }
+
+    fn with_registry(registry: DriverRegistry) -> Self {
         let registry = Arc::new(registry);
         let session_manager = Arc::new(SessionManager::new(Arc::clone(&registry)));
         let mut vault_lock = VaultLock::new(default_provider());

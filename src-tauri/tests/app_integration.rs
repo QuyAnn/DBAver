@@ -7,22 +7,7 @@ async fn test_app_state_initialization() {
     let state = AppState::new();
 
     let drivers = state.registry.list();
-    assert!(
-        drivers.contains(&"postgres"),
-        "Postgres driver should be registered"
-    );
-    assert!(
-        drivers.contains(&"mysql"),
-        "MySQL driver should be registered"
-    );
-    assert!(
-        drivers.contains(&"mongodb"),
-        "MongoDB driver should be registered"
-    );
-    assert!(
-        drivers.contains(&"redis"),
-        "Redis driver should be registered"
-    );
+    assert_eq!(drivers, vec!["oracle"], "DBAver must expose only Oracle");
 
     let _policy = &state.policy;
     assert!(

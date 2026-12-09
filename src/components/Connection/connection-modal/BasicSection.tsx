@@ -37,6 +37,7 @@ export function BasicSection({
 }: BasicSectionProps) {
   const { t } = useTranslation();
 
+  const isOracle = formData.driver === Driver.Oracle;
   const isFileBased = formData.driver === Driver.Sqlite || formData.driver === Driver.Duckdb;
   const usernameRequired =
     !isDocumentDatabase(formData.driver) &&
@@ -241,7 +242,9 @@ export function BasicSection({
               type={isRedis ? 'number' : 'text'}
               min={isRedis ? 0 : undefined}
               max={isRedis ? 15 : undefined}
-              placeholder={formData.driver === Driver.Postgres ? 'postgres' : ''}
+              placeholder={
+                isOracle ? 'FREEPDB1' : formData.driver === Driver.Postgres ? 'postgres' : ''
+              }
               value={formData.database}
               onChange={e => onChange('database', e.target.value)}
             />

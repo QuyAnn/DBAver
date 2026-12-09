@@ -147,6 +147,7 @@ const SINGLESTORE_CAPS: DdlCapabilities = {
 };
 
 const CAPABILITIES: Record<Driver, DdlCapabilities> = {
+  [Driver.Oracle]: NO_DDL,
   [Driver.Cassandra]: NO_DDL,
   [Driver.ScyllaDb]: NO_DDL,
   [Driver.Keyspaces]: NO_DDL,

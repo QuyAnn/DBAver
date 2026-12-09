@@ -1,6 +1,6 @@
 [package]
 name = "qore-cli"
-version = "0.1.42"
+version = "0.1.43"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -37,6 +37,7 @@ driver-mongodb = ["qore-service/driver-mongodb"]
 driver-motherduck = ["qore-service/driver-motherduck"]
 driver-mysql = ["qore-service/driver-mysql"]
 driver-neon = ["qore-service/driver-neon"]
+driver-oracle = ["qore-service/driver-oracle"]
 driver-opensearch = ["qore-service/driver-opensearch"]
 driver-planetscale = ["qore-service/driver-planetscale"]
 driver-postgres = ["qore-service/driver-postgres"]

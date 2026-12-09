@@ -237,6 +237,17 @@ export function buildSaveConnectionInput(
  * action buttons and to tell the user exactly what is missing.
  */
 export function getMissingRequirements(formData: ConnectionFormData): string[] {
+  if (formData.driver === Driver.Oracle) {
+    const missing: string[] = [];
+    if (!formData.host.trim()) missing.push('connection.host');
+    if (!Number.isInteger(formData.port) || formData.port < 1 || formData.port > 65535) {
+      missing.push('connection.port');
+    }
+    if (!formData.database.trim()) missing.push('connection.oracle.serviceName');
+    if (!formData.username.trim()) missing.push('connection.username');
+    if (!formData.password) missing.push('connection.password');
+    return missing;
+  }
   const missing: string[] = [];
 
   // MongoDB and Redis often run without authentication in dev mode.

@@ -1,4 +1,6 @@
 Domaine,Feature,Composant,Description courte,État,Priorité,Scope,Complexité,Notes
+Data Engine Kernel,Driver Oracle,Backend / Core + Frontend,"Connexion directe, schémas, tables, vues, filtres paramétrés, pagination et modification d'une cellule sur clé primaire.",En cours,P0,DBAver,5,"Le client bureau expose Oracle seul. Tests unitaires du pilote ; validation Oracle Free et Tauri Windows à faire."
+Distribution,Installateur DBAver Windows x64,Packaging / CI,"Paquet NSIS par utilisateur et somme SHA-256.",En cours,P0,DBAver,2,"La CI Windows doit valider l’installation et la désinstallation silencieuses. Pas de signature ni de publication automatique."
 Data Engine Kernel,Interface DataEngine,Backend / Core,Définition de l'API abstraite commune pour l'unification des drivers (SQL & NoSQL).,Terminé,P0,POC,4,Socle indispensable pour le mapping universel.
 Data Engine Kernel,Driver PostgreSQL,Backend / Core,Implémentation complète du driver PostgreSQL avec support transactions.,Terminé,P0,POC,4,Basé sur sqlx.
 Data Engine Kernel,Driver MySQL,Backend / Core,Implémentation complète du driver MySQL/MariaDB.,Terminé,P0,POC,4,Basé sur sqlx.
@@ -31,6 +33,7 @@ SQL Editor,Snippets,Frontend / Editor,Insertion rapide de fragments de code SQL.
 SQL Editor,Historique Requêtes,Fullstack,Journal local persisté (localStorage) avec isolation par session.,Terminé,P1,POC,2,Stockage persistant 100 entrées.
 Data Grid,Tableau de données,Frontend / Grid,Grille haute performance pour affichage datasets.,Terminé,P0,POC,4,Virtualisation.
 Data Grid,Filtres & Tri,Frontend / Grid,Filtrage par colonne et tri server-side.,Terminé,P0,POC,3,UX fluide.
+Data Grid,Conditions WHERE,Frontend / Grid,Barre WHERE dans les tables SQL avec conditions liées par AND et filtre contextuel par valeur.,Terminé,P0,V0.1.42,2,Les valeurs sont transmises comme paramètres au moteur. La recherche texte et les filtres de colonne restent distincts.
 Data Grid,Inline Edit,Frontend / Grid,Modification directe des cellules dans la grille.,Terminé,P1,V1,4,Support SQL UPDATE + NoSQL. Grille SQL : relecture canonique par clé après une édition éligible ; pages et sélection conservées si clé et ordre restent stables. Rechargement sans répétition de la mutation sinon. Parcours Chromium simulé et SQLite réel vérifiés ; recette Tauri restante.
 Data Grid,Pagination,Frontend / Grid,"Pagination par offset ou par curseur selon ce que le driver garantit ; la page déclare sa stratégie et son ordre.",Terminé,P0,POC,2,"Le curseur exige une clé unique ; sans elle, l'ordre instable est signalé dans la barre d'état."
 Data Grid,Infinite Scroll,Frontend / Grid,"Chargement progressif à l'approche du bas de grille, sous budget mémoire par onglet.",Terminé,P1,V2,3,"Chaque page est pesée ; au-delà du budget le chargement s'arrête et le dit, en renvoyant vers le filtre ou l'export."
@@ -52,6 +55,7 @@ DDL / Management,Suppression Base de Données,Fullstack,Suppression de base de d
 DDL / Management,Création Base de Données,Fullstack,Création de base de données / schéma depuis l'interface.,Terminé,P1,V1,3,Support multi-driver.
 DDL / Management,Gestion Tables,Fullstack,Création et suppression de tables avec support types par driver.,Terminé,P1,V1,4,Interface graphique dédiée.
 Data Grid,Export Données,Fullstack,Export des résultats en CSV JSON SQL HTML XLSX et Parquet.,Terminé,P2,V2,3,Formats XLSX et Parquet réservés Pro. XLSX : entiers de plus de 15 chiffres conservés en texte. Parquet : décimaux exacts et non-signés en UTF-8 ; conversions destructrices refusées. Destination préservée après échec/annulation du streaming ; publication après finalisation réussie. Exports SQLite vides avec colonnes ; Parquet sans schéma refusé. Preuves et limites : doc/tests/V0_1_40_EXPORTS_2026-10-09.md.
+Data Grid,Export Excel local,Desktop,Enregistre les lignes sélectionnées ou chargées dans un fichier XLSX.,Terminé,P2,DBAver,3,Core / Apache-2.0. Cellules littérales pour conserver les valeurs exactes ; colonnes masquées exclues. Ne relance aucune requête et n’exporte pas la table entière.
 Infra,Journal d'erreurs,Frontend / Shell,Panneau dédié pour visualiser les erreurs backend/frontend.,Terminé,P2,V1,2,Persistant.
 SQL Editor,Multi-statement Execution,Backend / Core,Séparation et comptage des statements SQL multiples avec notices de résultats.,Terminé,P1,V1,3,Exécution batch améliorée.
 Schema,ER Diagram,Frontend / Schema,Visualisation schéma relationnel avec isolation et visibilité colonnes.,Terminé,P1,V1,5,Diagramme entité-relation interactif.
