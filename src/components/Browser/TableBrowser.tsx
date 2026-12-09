@@ -290,16 +290,18 @@ export function TableBrowser({
   const [rowModalRequested, setRowModalRequested] = useState(false);
   const [modalMode, setModalMode] = useState<'insert' | 'update'>('insert');
   const [selectedRow, setSelectedRow] = useState<Record<string, Value> | undefined>(undefined);
-  const mutationsSupported = driverCapabilities?.mutations ?? true;
+  const isOracle = driver === Driver.Oracle;
 
   // Document editor state
   const isDocument = isDocumentDatabase(driver);
   const supportsWhere = getDriverMetadata(driver).supportsSQL && !isDocument;
 
   const streamingExportQuery = useMemo(() => {
-    if (!namespace || !tableName || relationFilter) return undefined;
+    if (!driverCapabilities?.streaming || !namespace || !tableName || relationFilter) {
+      return undefined;
+    }
     return buildStreamingExportQuery(driver, namespace, tableName);
-  }, [driver, namespace, tableName, relationFilter]);
+  }, [driverCapabilities?.streaming, driver, namespace, tableName, relationFilter]);
 
   const [docEditorOpen, setDocEditorOpen] = useState(false);
   const [docEditorMode, setDocEditorMode] = useState<'insert' | 'edit'>('insert');
@@ -308,6 +310,9 @@ export function TableBrowser({
 
   // Sandbox state
   const [sandboxActive, setSandboxActive] = useState(() => isSandboxActive(sessionId));
+  const mutationsSupported = isOracle
+    ? driverCapabilities?.mutations === true && !sandboxActive
+    : (driverCapabilities?.mutations ?? true);
   const [sandboxChanges, setSandboxChanges] = useState<SandboxChange[]>([]);
   const [changesPanelOpen, setChangesPanelOpen] = useState(false);
   const [migrationPreviewOpen, setMigrationPreviewOpen] = useState(false);
@@ -763,6 +768,7 @@ export function TableBrowser({
   const displayName = namespace.schema ? `${namespace.schema}.${tableName}` : tableName;
 
   const handleInsertClick = useCallback(() => {
+    if (isOracle) return;
     if (readOnly) {
       toast.error(t('environment.blocked'));
       return;
@@ -783,7 +789,7 @@ export function TableBrowser({
     setSelectedRow(undefined);
     setRowModalRequested(true);
     setIsModalOpen(true);
-  }, [isDocument, mutationsSupported, readOnly, t]);
+  }, [isDocument, isOracle, mutationsSupported, readOnly, t]);
 
   const handleResultsRowClick = useCallback(
     (row: Record<string, Value>) => {
@@ -844,16 +850,18 @@ export function TableBrowser({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <SandboxToggle
-            sessionId={sessionId}
-            environment={environment}
-            onToggle={active => {
-              setSandboxActive(active);
-              if (active) {
-                setChangesPanelOpen(true);
-              }
-            }}
-          />
+          {(!isOracle || sandboxActive) && (
+            <SandboxToggle
+              sessionId={sessionId}
+              environment={environment}
+              onToggle={active => {
+                setSandboxActive(active);
+                if (active) {
+                  setChangesPanelOpen(true);
+                }
+              }}
+            />
+          )}
 
           {sandboxActive && sandboxChanges.length > 0 && (
             <Button
@@ -866,23 +874,25 @@ export function TableBrowser({
             </Button>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5"
-            disabled={readOnly || !mutationsSupported}
-            title={
-              readOnly
-                ? t('environment.blocked')
-                : !mutationsSupported
-                  ? t('grid.mutationsNotSupported')
-                  : undefined
-            }
-            onClick={handleInsertClick}
-          >
-            <Plus size={14} />
-            {t('common.insert')}
-          </Button>
+          {!isOracle && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5"
+              disabled={readOnly || !mutationsSupported}
+              title={
+                readOnly
+                  ? t('environment.blocked')
+                  : !mutationsSupported
+                    ? t('grid.mutationsNotSupported')
+                    : undefined
+              }
+              onClick={handleInsertClick}
+            >
+              <Plus size={14} />
+              {t('common.insert')}
+            </Button>
+          )}
           {onOpenTimeTravel && (
             <Button
               variant="ghost"
@@ -1052,7 +1062,7 @@ export function TableBrowser({
                     )
                 : undefined
             }
-            onRowClick={handleResultsRowClick}
+            onRowClick={isOracle ? undefined : handleResultsRowClick}
             database={namespace.database}
             collection={tableName}
             onEditDocument={handleEditDocument}

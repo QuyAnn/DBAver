@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Read-only Oracle Thin driver for Oracle Database 12.1 and later.
+//! Oracle Thin driver for Oracle Database 12.1 and later.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::Ipv6Addr;
@@ -15,8 +16,8 @@ use qore_core::traits::DataEngine;
 use qore_core::types::{
     Collection, CollectionList, CollectionListOptions, CollectionType, ColumnInfo,
     ConnectionConfig, FilterOperator, Namespace, OrderingGuarantee, PaginatedQueryResult, QueryId,
-    QueryResult, Row, SearchMode, SessionId, SortDirection, TableColumn, TableQueryOptions,
-    TableSchema, Value,
+    QueryResult, Row, RowData, SearchMode, SessionId, SortDirection, TableColumn,
+    TableQueryOptions, TableSchema, Value,
 };
 use qore_sql::safety::query_is_mutation;
 use sqlparser::{ast::Statement, dialect::GenericDialect, parser::Parser};
@@ -41,6 +42,7 @@ const OBJECTS: &str = "FROM (
 struct OracleSession {
     service: String,
     connection: Connection,
+    usable: Cell<bool>,
 }
 
 #[derive(Default)]
@@ -65,6 +67,9 @@ impl OracleDriver {
             .ok_or_else(|| EngineError::session_not_found(id.0.to_string()))?;
         blocking(move || {
             let session = session.lock().map_err(|_| lock_error())?;
+            if !session.usable.get() {
+                return Err(reconnect_required());
+            }
             f(&session)
         })
         .await
@@ -81,6 +86,12 @@ async fn blocking<T: Send + 'static>(
 
 fn lock_error() -> EngineError {
     EngineError::internal("Oracle session lock is unavailable")
+}
+
+fn reconnect_required() -> EngineError {
+    EngineError::connection_failed(
+        "Oracle transaction outcome could not be verified. Reconnect and check the row before retrying.",
+    )
 }
 
 fn connection_error(error: oracledb::Error) -> EngineError {
@@ -177,6 +188,7 @@ fn open_connection(config: ConnectionConfig) -> EngineResult<OracleSession> {
     Ok(OracleSession {
         service,
         connection,
+        usable: Cell::new(true),
     })
 }
 
@@ -388,13 +400,169 @@ fn load_columns(
         .collect()
 }
 
-fn primary_key(conn: &Connection, owner: &str, table: &str) -> EngineResult<Vec<String>> {
-    conn.query("SELECT C.COLUMN_NAME FROM ALL_CONSTRAINTS A
-                JOIN ALL_CONS_COLUMNS C ON C.OWNER = A.OWNER AND C.CONSTRAINT_NAME = A.CONSTRAINT_NAME
-                WHERE A.OWNER = :1 AND A.TABLE_NAME = :2 AND A.CONSTRAINT_TYPE = 'P'
-                ORDER BY C.POSITION", &[&owner, &table]).map_err(query_error)?
-                .map(|r| r.map_err(query_error)?.get::<String>(0).map_err(query_error))
-                .collect::<EngineResult<Vec<_>>>()
+fn primary_key(
+    conn: &Connection,
+    owner: &str,
+    table: &str,
+    require_editable_table: bool,
+) -> EngineResult<Vec<String>> {
+    let mut sql = String::from(
+        "SELECT C.COLUMN_NAME FROM ALL_CONSTRAINTS A
+         JOIN ALL_CONS_COLUMNS C ON C.OWNER = A.OWNER AND C.CONSTRAINT_NAME = A.CONSTRAINT_NAME
+         WHERE A.OWNER = :1 AND A.TABLE_NAME = :2 AND A.CONSTRAINT_TYPE = 'P'",
+    );
+    if require_editable_table {
+        // Views can declare unenforced keys; materialized views have backing tables.
+        sql.push_str(
+            " AND A.STATUS = 'ENABLED' AND A.VALIDATED = 'VALIDATED'
+              AND EXISTS (SELECT 1 FROM ALL_TABLES T
+                          WHERE T.OWNER = A.OWNER AND T.TABLE_NAME = A.TABLE_NAME)
+              AND NOT EXISTS (SELECT 1 FROM ALL_MVIEWS M
+                              WHERE M.OWNER = A.OWNER AND M.MVIEW_NAME = A.TABLE_NAME)",
+        );
+    }
+    sql.push_str(" ORDER BY C.POSITION");
+    conn.query(&sql, &[&owner, &table])
+        .map_err(query_error)?
+        .map(|r| {
+            r.map_err(query_error)?
+                .get::<String>(0)
+                .map_err(query_error)
+        })
+        .collect()
+}
+
+fn edit_number(text: &str) -> EngineResult<OracleNumber> {
+    let text = text.trim();
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let whole_digits = unsigned.find('.').unwrap_or(unsigned.len());
+    let invalid = || {
+        EngineError::validation(
+            "Enter an Oracle NUMBER with at most 38 significant digits, without scientific notation",
+        )
+    };
+    // The Thin driver expects a representable base-100 exponent. Bound it
+    // before parsing so unexpectedly long user input cannot panic its encoder.
+    if unsigned.len() > 180 || unsigned.bytes().filter(|&b| b == b'.').count() > 1 {
+        return Err(invalid());
+    }
+    let digits: String = unsigned.chars().filter(|&c| c != '.').collect();
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(invalid());
+    }
+    let initial_zeros = digits.bytes().take_while(|&b| b == b'0').count();
+    let significant = digits.trim_matches('0').len();
+    let exponent = whole_digits as isize - initial_zeros as isize - 1;
+    if significant > 38 || (significant > 0 && !(-130..=125).contains(&exponent)) {
+        return Err(invalid());
+    }
+    text.parse::<OracleNumber>().map_err(|_| invalid())
+}
+
+fn edit_bind(data_type: &str, value: &Value, nullable: bool) -> EngineResult<Bind> {
+    let invalid = || EngineError::validation("Value does not match the Oracle column type");
+    match (data_type, value) {
+        ("NUMBER" | "FLOAT", Value::Int(n)) => Ok(Box::new(*n)),
+        ("NUMBER" | "FLOAT", Value::Text(text)) => Ok(Box::new(edit_number(text)?)),
+        ("NUMBER" | "FLOAT", Value::Null) if nullable => Ok(Box::new(oracledb::DB_TYPE_NUMBER)),
+        ("CHAR" | "VARCHAR2", Value::Text(text)) if nullable || !text.is_empty() => {
+            Ok(Box::new(text.clone()))
+        }
+        ("CHAR" | "VARCHAR2", Value::Null) if nullable => Ok(Box::new(oracledb::DB_TYPE_VARCHAR)),
+        ("CHAR" | "VARCHAR2" | "NUMBER" | "FLOAT", _) => Err(invalid()),
+        _ => Err(EngineError::not_supported(
+            "Oracle grid edit supports CHAR, VARCHAR2, NUMBER and FLOAT only",
+        )),
+    }
+}
+
+fn build_cell_update(
+    owner: &str,
+    table: &str,
+    keys: &[String],
+    columns: &[TableColumn],
+    locator: &RowData,
+    data: &RowData,
+) -> EngineResult<(String, Vec<Bind>)> {
+    if keys.is_empty() || locator.columns.len() != keys.len() {
+        return Err(EngineError::validation(
+            "Oracle grid edit requires the complete table primary key",
+        ));
+    }
+    if data.columns.len() != 1 {
+        return Err(EngineError::validation(
+            "Oracle grid edit updates one cell at a time",
+        ));
+    }
+    let (field, value) =
+        data.columns.iter().next().ok_or_else(|| {
+            EngineError::validation("Oracle grid edit updates one cell at a time")
+        })?;
+    if keys.contains(field) {
+        return Err(EngineError::not_supported(
+            "Oracle grid edit cannot change primary keys",
+        ));
+    }
+    let get_column = |name: &str| {
+        columns
+            .iter()
+            .find(|column| column.name == name)
+            .ok_or_else(|| EngineError::validation("Oracle column not found or not writable"))
+    };
+    let column = get_column(field)?;
+    let mut binds = vec![edit_bind(&column.data_type, value, column.nullable)?];
+    let mut predicates = Vec::with_capacity(keys.len());
+    for key in keys {
+        let value = locator.columns.get(key).ok_or_else(|| {
+            EngineError::validation("Oracle grid edit requires the complete table primary key")
+        })?;
+        let slot = bind_slot(
+            &mut binds,
+            edit_bind(&get_column(key)?.data_type, value, false)?,
+        );
+        predicates.push(format!("{} = {slot}", identifier(key)?));
+    }
+    Ok((
+        format!(
+            "UPDATE {}.{} SET {} = :1 WHERE {}",
+            identifier(owner)?,
+            identifier(table)?,
+            identifier(field)?,
+            predicates.join(" AND "),
+        ),
+        binds,
+    ))
+}
+
+fn update_one_row(
+    execute: impl FnOnce() -> EngineResult<u64>,
+    commit: impl FnOnce() -> EngineResult<()>,
+    rollback: impl FnOnce() -> EngineResult<()>,
+    usable: &Cell<bool>,
+) -> EngineResult<u64> {
+    match execute() {
+        Ok(1) => match commit() {
+            Ok(()) => Ok(1),
+            Err(_) => {
+                // Lost commit response can mean success on the server; never invite a retry.
+                usable.set(false);
+                let _ = rollback();
+                Err(reconnect_required())
+            }
+        },
+        result => {
+            if rollback().is_err() {
+                usable.set(false);
+                return Err(reconnect_required());
+            }
+            match result {
+                Ok(_) => Err(EngineError::validation(
+                    "Oracle update did not match exactly one row. The change was rolled back.",
+                )),
+                Err(error) => Err(error),
+            }
+        }
+    }
 }
 
 fn bind_value(value: &Value) -> EngineResult<Bind> {
@@ -651,7 +819,7 @@ impl DataEngine for OracleDriver {
                     "Oracle table/view not found or not accessible",
                 ));
             }
-            let keys = primary_key(conn, &owner, &table)?;
+            let keys = primary_key(conn, &owner, &table, true)?;
             for column in &mut columns {
                 column.is_primary_key = keys.contains(&column.name);
             }
@@ -673,13 +841,13 @@ impl DataEngine for OracleDriver {
         _options: Option<Value>,
     ) -> EngineResult<()> {
         Err(EngineError::not_supported(
-            "Oracle connections are read-only in this build",
+            "Oracle database creation and deletion are not supported",
         ))
     }
 
     async fn drop_database(&self, _id: SessionId, _name: &str) -> EngineResult<()> {
         Err(EngineError::not_supported(
-            "Oracle connections are read-only in this build",
+            "Oracle database creation and deletion are not supported",
         ))
     }
 
@@ -695,10 +863,71 @@ impl DataEngine for OracleDriver {
             conn.execute("SET TRANSACTION READ ONLY", &[])
                 .map_err(query_error)?;
             let result = read_query(conn, &query, &[], QUERY_ROW_LIMIT);
-            let rollback = conn.rollback().map_err(query_error);
-            let result = result?;
-            rollback?;
-            Ok(result)
+            if conn.rollback().is_err() {
+                session.usable.set(false);
+                return Err(reconnect_required());
+            }
+            result
+        })
+        .await
+    }
+
+    fn supports_mutations(&self) -> bool {
+        true
+    }
+
+    async fn update_row(
+        &self,
+        id: SessionId,
+        namespace: &Namespace,
+        table: &str,
+        locator: &RowData,
+        data: &RowData,
+    ) -> EngineResult<QueryResult> {
+        let owner = owner(namespace)?.to_owned();
+        let table = table.to_owned();
+        let locator = locator.clone();
+        let data = data.clone();
+        self.with_session(id, move |session| {
+            let conn = &session.connection;
+            let keys = primary_key(conn, &owner, &table, true)?;
+            let columns = load_columns(conn, &owner, &table)?;
+            let (sql, binds) = build_cell_update(&owner, &table, &keys, &columns, &locator, &data)?;
+            let field = data.columns.keys().next().ok_or_else(|| {
+                EngineError::validation("Oracle grid edit updates one cell at a time")
+            })?;
+            let writable: u64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM ALL_TAB_COLS WHERE OWNER = :1 AND TABLE_NAME = :2
+                    AND COLUMN_NAME = :3 AND HIDDEN_COLUMN = 'NO' AND VIRTUAL_COLUMN = 'NO'
+                    AND IDENTITY_COLUMN = 'NO'",
+                    &[&owner, &table, field],
+                )
+                .map_err(query_error)?
+                .get(0)
+                .map_err(query_error)?;
+            if writable != 1 {
+                return Err(EngineError::not_supported(
+                    "Generated or hidden Oracle columns cannot be edited",
+                ));
+            }
+            let params: Vec<&dyn ToDbValue> = binds.iter().map(|bind| bind.as_ref()).collect();
+            let start = Instant::now();
+            let affected_rows = update_one_row(
+                || {
+                    conn.execute(&sql, &params)
+                        .map(|result| result.rows_affected())
+                        .map_err(query_error)
+                },
+                || conn.commit().map_err(query_error),
+                || conn.rollback().map_err(query_error),
+                &session.usable,
+            )?;
+            Ok(QueryResult {
+                affected_rows: Some(affected_rows),
+                execution_time_ms: start.elapsed().as_secs_f64() * 1000.,
+                ..QueryResult::empty()
+            })
         })
         .await
     }
@@ -758,7 +987,7 @@ impl DataEngine for OracleDriver {
                 None
             };
             let mut sql = format!("SELECT * FROM {qualified}{filter}");
-            let key = primary_key(conn, &owner, &table)?;
+            let key = primary_key(conn, &owner, &table, false)?;
             let mut order = Vec::new();
             if let Some(name) = options.sort_column.as_deref() {
                 let direction = if options.sort_direction == Some(SortDirection::Desc) {
@@ -910,9 +1139,144 @@ mod tests {
         assert!(where_clause(&options, &columns).is_err());
     }
 
-    #[tokio::test]
-    #[ignore = "requires an explicitly configured disposable Oracle Free database and DBAVER_FIXTURE view"]
-    async fn oracle_free_live_read_only_flow() {
+    fn update_column(name: &str, data_type: &str) -> TableColumn {
+        TableColumn {
+            name: name.into(),
+            data_type: data_type.into(),
+            nullable: true,
+            default_value: None,
+            is_primary_key: false,
+            is_auto_increment: false,
+        }
+    }
+
+    #[test]
+    fn oracle_grid_update_requires_complete_key_and_binds_untrusted_values() {
+        let columns = [
+            update_column("ID", "NUMBER"),
+            update_column("Tenant", "VARCHAR2"),
+            update_column("Value", "VARCHAR2"),
+            update_column("LAST_CHANGE", "TIMESTAMP(6)"),
+        ];
+        let keys = ["Tenant".to_owned(), "ID".to_owned()];
+        let pk = RowData::new()
+            .with_column("ID", Value::Int(1))
+            .with_column("Tenant", Value::Text("b' --".into()));
+        let data = RowData::new().with_column("Value", Value::Text("a' --".into()));
+        let update = |table: &str, keys: &[String], pk: &RowData, data: &RowData| {
+            build_cell_update("My Schema", table, keys, &columns, pk, data)
+        };
+        let (sql, binds) = update("TABLE", &keys, &pk, &data).unwrap();
+        assert_eq!(
+            sql,
+            r#"UPDATE "My Schema"."TABLE" SET "Value" = :1 WHERE "Tenant" = :2 AND "ID" = :3"#
+        );
+        assert_eq!(binds.len(), 3);
+        assert_eq!(binds[0].db_type(), oracledb::DB_TYPE_VARCHAR);
+        assert_eq!(binds[1].db_type(), oracledb::DB_TYPE_VARCHAR);
+        assert_eq!(binds[2].db_type(), oracledb::DB_TYPE_NUMBER);
+        assert!(update("TABLE", &[], &pk, &data).is_err());
+        assert!(update("TA\"BLE", &keys, &pk, &data).is_err());
+        assert!(
+            update(
+                "TABLE",
+                &keys,
+                &RowData::new().with_column("ID", Value::Int(1)),
+                &data
+            )
+            .is_err()
+        );
+        let null_pk = RowData::new()
+            .with_column("ID", Value::Int(1))
+            .with_column("Tenant", Value::Null);
+        assert!(update("TABLE", &keys, &null_pk, &data).is_err());
+        for invalid in [
+            RowData::new(),
+            RowData::new().with_column("ID", Value::Int(2)),
+            RowData::new().with_column("LAST_CHANGE", Value::Text("2026-12-09".into())),
+            data.clone()
+                .with_column("LAST_CHANGE", Value::Text("2026-12-09".into())),
+        ] {
+            assert!(update("TABLE", &keys, &pk, &invalid).is_err());
+        }
+        assert!(OracleDriver::default().capabilities().mutations);
+        assert!(!OracleDriver::default().capabilities().transactions);
+    }
+
+    #[test]
+    fn oracle_grid_number_preserves_decimal_precision_and_validates_wire_range() {
+        let exact = "123456789012345678901234567890.12345678";
+        assert_eq!(edit_number(exact).unwrap().to_string(), exact);
+        assert_eq!(edit_number("-0.000001").unwrap().to_string(), "-0.000001");
+        for invalid in ["", ".", "12.3.4", "1e2", "1,23", "１２", "0 OR 1=1"] {
+            assert!(edit_number(invalid).is_err(), "{invalid}");
+        }
+        assert!(edit_number(&"9".repeat(39)).is_err());
+        assert!(edit_number(&format!("1{}", "0".repeat(126))).is_err());
+        assert!(edit_number(&format!("0.{}1", "0".repeat(130))).is_err());
+        assert!(edit_number(&format!("0.{}1", "0".repeat(129))).is_ok());
+    }
+
+    #[test]
+    fn oracle_grid_mutation_never_commits_more_or_less_than_one_row() {
+        let usable = Cell::new(true);
+        let commits = Cell::new(0);
+        let rollbacks = Cell::new(0);
+        let commit = || {
+            commits.set(commits.get() + 1);
+            Ok(())
+        };
+        let rollback = || {
+            rollbacks.set(rollbacks.get() + 1);
+            Ok(())
+        };
+        for count in [0, 2] {
+            assert!(update_one_row(|| Ok(count), commit, rollback, &usable).is_err());
+        }
+        assert!(
+            update_one_row(
+                || Err(EngineError::execution_error("server rejected update")),
+                commit,
+                rollback,
+                &usable
+            )
+            .is_err()
+        );
+        assert_eq!(commits.get(), 0);
+        assert_eq!(rollbacks.get(), 3);
+        assert_eq!(
+            update_one_row(|| Ok(1), commit, rollback, &usable).unwrap(),
+            1
+        );
+        assert_eq!(commits.get(), 1);
+        assert_eq!(rollbacks.get(), 3);
+        assert!(usable.get());
+        assert!(
+            update_one_row(
+                || Ok(1),
+                || Err(EngineError::execution_error("lost commit response")),
+                rollback,
+                &usable
+            )
+            .is_err()
+        );
+        assert!(!usable.get());
+        assert_eq!(rollbacks.get(), 4);
+        usable.set(true);
+        assert!(
+            update_one_row(
+                || Ok(2),
+                commit,
+                || Err(EngineError::execution_error("lost rollback response")),
+                &usable
+            )
+            .is_err()
+        );
+        assert!(!usable.get());
+        assert_eq!(commits.get(), 1);
+    }
+
+    fn live_fixture() -> (ConnectionConfig, String) {
         let mut config = fixture();
         config.host =
             std::env::var("DBAVER_ORACLE_HOST").expect("DBAVER_ORACLE_HOST not configured");
@@ -928,6 +1292,118 @@ mod tests {
             Some(std::env::var("DBAVER_ORACLE_SERVICE").unwrap_or_else(|_| "FREEPDB1".into()));
         let schema =
             std::env::var("DBAVER_ORACLE_SCHEMA").expect("DBAVER_ORACLE_SCHEMA not configured");
+        (config, schema)
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly configured disposable Oracle Free database and DBAVER_EDIT_FIXTURE table"]
+    async fn oracle_free_live_grid_edit() {
+        let (config, owner) = live_fixture();
+        let ns = Namespace::with_schema(config.database.as_deref().unwrap(), owner);
+        let driver = OracleDriver::default();
+        let writer = driver.connect(&config).await.unwrap();
+        let table = "DBAVER_EDIT_FIXTURE";
+        assert_eq!(
+            driver
+                .describe_table(writer, &ns, table)
+                .await
+                .unwrap()
+                .primary_key
+                .unwrap(),
+            ["TENANT_ID", "ID"]
+        );
+        let key = |tenant| {
+            RowData::new()
+                .with_column("TENANT_ID", Value::Int(tenant))
+                .with_column("ID", Value::Int(1))
+        };
+        let new_label = RowData::new().with_column("LABEL", Value::Text("Nhật ký O'Brien".into()));
+        let amount = RowData::new().with_column(
+            "AMOUNT",
+            Value::Text("1234567890123456789012345678.12345".into()),
+        );
+        let original = RowData::new().with_column("LABEL", Value::Text("original".into()));
+        assert!(
+            driver
+                .update_row(writer, &ns, table, &key(3), &new_label)
+                .await
+                .is_err()
+        );
+        assert!(
+            driver
+                .update_row(
+                    writer,
+                    &ns,
+                    table,
+                    &RowData::new().with_column("ID", Value::Int(1)),
+                    &new_label
+                )
+                .await
+                .is_err()
+        );
+        assert!(
+            driver
+                .insert_row(writer, &ns, table, &new_label)
+                .await
+                .is_err()
+        );
+        assert!(
+            driver
+                .delete_row(writer, &ns, table, &key(1))
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            driver
+                .update_row(writer, &ns, table, &key(1), &new_label)
+                .await
+                .unwrap()
+                .affected_rows,
+            Some(1)
+        );
+        assert_eq!(
+            driver
+                .update_row(writer, &ns, table, &key(1), &amount)
+                .await
+                .unwrap()
+                .affected_rows,
+            Some(1)
+        );
+        let reader = driver.connect(&config).await.unwrap();
+        let page = driver.preview_table(reader, &ns, table, 10).await.unwrap();
+        assert_eq!(page.rows.len(), 2);
+        assert_eq!(
+            page.rows[0].values[2].as_text(),
+            new_label.columns["LABEL"].as_text()
+        );
+        assert_eq!(
+            page.rows[0].values[3].as_text(),
+            amount.columns["AMOUNT"].as_text()
+        );
+        assert_eq!(page.rows[1].values[2].as_text(), Some("other"));
+        assert!(matches!(page.rows[1].values[3], Value::Int(0)));
+        driver
+            .update_row(writer, &ns, table, &key(1), &original)
+            .await
+            .unwrap();
+        driver
+            .update_row(
+                writer,
+                &ns,
+                table,
+                &key(1),
+                &RowData::new().with_column("AMOUNT", Value::Int(0)),
+            )
+            .await
+            .unwrap();
+        driver.disconnect(reader).await.unwrap();
+        driver.disconnect(writer).await.unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly configured disposable Oracle Free database and DBAVER_FIXTURE view"]
+    async fn oracle_free_live_read_only_flow() {
+        let (config, schema) = live_fixture();
         let driver = OracleDriver::default();
         driver.test_connection(&config).await.unwrap();
         let id = driver.connect(&config).await.unwrap();

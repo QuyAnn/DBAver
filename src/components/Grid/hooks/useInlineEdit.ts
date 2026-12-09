@@ -18,6 +18,9 @@ export interface UseInlineEditProps {
   mutationsSupported?: boolean;
   sandboxMode?: boolean;
   columnTypeMap: Map<string, string>;
+  confirmEveryUpdate?: boolean;
+  isColumnEditable?: (column: string) => boolean;
+  parseEditedValue?: (raw: string) => Value;
   maskedColumns?: Set<string>;
   onSandboxUpdate?: (
     pk: Record<string, Value>,
@@ -79,6 +82,9 @@ export function useInlineEdit({
   mutationsSupported = true,
   sandboxMode = false,
   columnTypeMap,
+  confirmEveryUpdate = false,
+  isColumnEditable,
+  parseEditedValue,
   maskedColumns,
   onSandboxUpdate,
   onRowsUpdated,
@@ -150,7 +156,7 @@ export function useInlineEdit({
 
   const startInlineEdit = useCallback(
     (row: RowData, rowId: string, columnId: string, currentValue: Value) => {
-      if (updatingRef.current) return;
+      if (updatingRef.current || (isColumnEditable && !isColumnEditable(columnId))) return;
       skipCommitRef.current = false;
       if (editingCellRef.current?.rowId === rowId && editingCellRef.current.columnId === columnId) {
         return;
@@ -189,6 +195,7 @@ export function useInlineEdit({
       hasPrimaryKey,
       readOnly,
       mutationsSupported,
+      isColumnEditable,
       maskedColumns,
       t,
       getEditableValue,
@@ -200,7 +207,7 @@ export function useInlineEdit({
       payload: { row: RowData; columnId: string; value: Value; originalValue: Value },
       acknowledgedDangerous = false
     ) => {
-      if (updatingRef.current) return;
+      if (updatingRef.current || (isColumnEditable && !isColumnEditable(payload.columnId))) return;
       if (!namespace || !tableName || !primaryKey || primaryKey.length === 0) {
         toast.error(t('grid.updateNoPrimaryKey'));
         return;
@@ -261,7 +268,10 @@ export function useInlineEdit({
           toast.success(t('grid.updateSuccess'));
           if (!onUpdateCell) onRowsUpdated?.();
         } else {
-          toast.error(t('grid.updateError'));
+          toast.error(
+            t('grid.updateError'),
+            confirmEveryUpdate && res.error ? { description: res.error } : undefined
+          );
         }
       } catch {
         toast.error(t('grid.updateError'));
@@ -277,6 +287,8 @@ export function useInlineEdit({
       primaryKey,
       readOnly,
       mutationsSupported,
+      isColumnEditable,
+      confirmEveryUpdate,
       sandboxMode,
       onSandboxUpdate,
       onRowsUpdated,
@@ -303,7 +315,9 @@ export function useInlineEdit({
 
     if (currentValue === initialValue) return;
 
-    const parsedValue = parseInputValue(currentValue, columnTypeMap.get(currentColumnId));
+    const parsedValue = parseEditedValue
+      ? parseEditedValue(currentValue)
+      : parseInputValue(currentValue, columnTypeMap.get(currentColumnId));
     if (valuesEqual(parsedValue, originalValue)) return;
 
     const payload = {
@@ -313,7 +327,7 @@ export function useInlineEdit({
       originalValue,
     };
 
-    if (environment === 'development') {
+    if (environment === 'development' && !confirmEveryUpdate) {
       await performInlineUpdate(payload, false);
     } else {
       setPendingUpdate(payload);
@@ -322,6 +336,8 @@ export function useInlineEdit({
   }, [
     columnTypeMap,
     environment,
+    confirmEveryUpdate,
+    parseEditedValue,
     performInlineUpdate,
     resetEditingState,
     parseInputValue,

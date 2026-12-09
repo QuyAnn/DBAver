@@ -14,8 +14,8 @@ listener, turn on **TCPS (TLS)** under Advanced and enter that listener's port.
 TCPS uses the driver's built-in trust roots and hostname verification; custom
 CA files, wallets, SSH/proxy, and TNS descriptors are not configured by this app.
 
-Use a database account with **read-only grants** to the schemas and objects
-you need. DBAver uses Oracle's [Rust Thin driver](https://oracle.github.io/rust-oracledb/)
+Use a database account with **read-only grants** unless you explicitly need
+to edit an authorized table. DBAver uses Oracle's [Rust Thin driver](https://oracle.github.io/rust-oracledb/)
 and does not require Oracle Instant Client. The pinned driver is a pre-release;
 validate it against a disposable development database before relying on it.
 
@@ -27,8 +27,20 @@ validate it against a disposable development database before relying on it.
   filtering, sorting, and Oracle 12c+ offset pagination.
 - Run a single read-only `SELECT` in the SQL editor. Use a qualified name
   such as `SALES.CUSTOMERS` for objects outside your login schema.
-- Read common scalar types and small CLOB/BLOB values. Grid writes, DDL,
-  PL/SQL calls, transaction controls, and streaming are not enabled for Oracle.
+- Read common scalar types and small CLOB/BLOB values. Grid insert/delete,
+  DDL, PL/SQL, manual transaction controls, and streaming are not enabled.
+
+### Edit one Oracle cell
+
+New connections are read-only. For an authorized account with UPDATE on a
+table, edit the saved connection, turn off **Read only**, then open the table's
+**Data** tab. Click an editable cell (or focus it and press F2), enter the value,
+press Enter, and confirm the update. Escape cancels input; Cancel in the preview
+does not send an update. Use NULL or an empty entry for a nullable cell.
+
+Only keyed tables and non-key CHAR, VARCHAR2, NUMBER, and FLOAT columns can
+be edited. Views, generated columns, masked data, and bulk/sandbox edits are
+not supported. The SQL editor still accepts only read-only SELECT queries.
 
 ## Build and test locally
 
@@ -79,3 +91,7 @@ DBAver is a fork of [QoreDB](https://github.com/QoreDB/QoreDB). See the
 [contributor guide](CONTRIBUTING.md), [documentation index](doc/README.md),
 [Apache 2.0 license](LICENSE), and [BUSL-1.1 license](LICENSE-BSL).
 The original module licenses apply unchanged.
+
+The DBAver installer is a Core build and does not issue QoreDB license keys.
+Inherited Premium modules retain their upstream license and entitlement
+checks. Do not buy a QoreDB key expecting it to activate this installer.

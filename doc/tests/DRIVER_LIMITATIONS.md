@@ -63,7 +63,13 @@ the user when picking `text` without a matching index.
   results fail above 32 MiB, and individual LOB reads above 256 KiB.
   Unsupported complex types can return a conversion error; select explicit
   supported columns or cast them in the SQL editor. The driver has no
-  cancellation API, transactional write support or streaming.
+  cancellation, manual transactions or streaming API.
+- The grid can update one non-key CHAR, VARCHAR2, NUMBER or FLOAT cell on a
+  table with an enabled, validated primary key. Each statement binds the
+  exact value and the full key; only a single matching row is committed.
+  Oracle permissions and DBAver read-only and production confirmations apply.
+  There is no insert, delete or multi-row transaction. The edit mechanism uses
+  current primary-key identity, not optimistic locking on the previous value.
 
 ### Disposable Oracle Free smoke test
 
@@ -92,6 +98,32 @@ cargo test --manifest-path src-tauri/Cargo.toml -p qore-drivers --no-default-fea
 The test fails if its required configuration or fixture is absent. It tests
 connection, metadata, filter/sort/count, SELECT and rejection of DELETE.
 No integration or Windows desktop run is implied by the regular unit suite.
+
+For the write-path check, use a separate disposable owner account and create
+this fixture in that same schema (never run the test on an application table):
+
+```sql
+CREATE TABLE DBAVER_EDIT_FIXTURE (
+  TENANT_ID NUMBER NOT NULL,
+  ID NUMBER NOT NULL,
+  LABEL VARCHAR2(120),
+  AMOUNT NUMBER,
+  PRIMARY KEY (TENANT_ID, ID)
+);
+INSERT INTO DBAVER_EDIT_FIXTURE VALUES (1, 1, 'original', 0);
+INSERT INTO DBAVER_EDIT_FIXTURE VALUES (2, 1, 'other', 0);
+COMMIT;
+```
+
+Point the same environment variables at this owner and run:
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml -p qore-drivers --no-default-features --features driver-oracle --lib oracle_free_live_grid_edit -- --ignored
+```
+
+The test checks a persisted update by a composite key, apostrophes and Unicode,
+high-precision decimals, a missing row, and rejection of an incomplete key.
+It restores the updated test row on success.
 
 ## PostgreSQL
 

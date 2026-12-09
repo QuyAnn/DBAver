@@ -313,6 +313,7 @@ pub fn run() {
             // Export
             commands::export::start_export,
             commands::export::cancel_export,
+            commands::grid_workbook::encode_grid_workbook,
             // Share
             commands::share::share_prepare_export,
             commands::share::share_cleanup_export,

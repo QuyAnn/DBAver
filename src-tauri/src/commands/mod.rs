@@ -20,6 +20,7 @@ pub mod export;
 pub mod federation;
 pub mod file_output;
 pub mod fulltext_search;
+pub mod grid_workbook;
 pub mod import;
 #[cfg(feature = "pro")]
 pub mod instant_api;

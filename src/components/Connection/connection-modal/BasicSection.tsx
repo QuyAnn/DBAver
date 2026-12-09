@@ -142,7 +142,6 @@ export function BasicSection({
             </span>
             <Switch
               checked={formData.readOnly}
-              disabled={isOracle}
               onCheckedChange={checked => onChange('readOnly', checked)}
             />
           </div>

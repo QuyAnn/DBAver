@@ -207,10 +207,7 @@ impl SessionManager {
             ssh = config.ssh_tunnel.is_some()
         )
     )]
-    pub async fn connect(&self, mut config: ConnectionConfig) -> EngineResult<SessionId> {
-        if config.driver == "oracle" {
-            config.read_only = true;
-        }
+    pub async fn connect(&self, config: ConnectionConfig) -> EngineResult<SessionId> {
         enforce_ssh_host_key_policy(&config)?;
         enforce_supported_topology(&config)?;
 
@@ -518,7 +515,7 @@ impl SessionManager {
                 && session.workspace_id.as_deref() == Some(workspace_id)
             {
                 session.config.environment = environment.to_owned();
-                session.config.read_only = read_only || session.config.driver == "oracle";
+                session.config.read_only = read_only;
             }
         }
     }
@@ -1014,6 +1011,33 @@ mod tests {
             .await;
         assert!(!manager.is_production(edited).await.unwrap());
         assert!(!manager.is_read_only(edited).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn oracle_grid_edit_policy_requires_explicit_read_only_opt_out() {
+        let manager = SessionManager::new(Arc::new(DriverRegistry::new()));
+        let session = workspace_session(&manager, "oracle-fixture").await;
+        manager
+            .bind_workspace(session, "workspace-a")
+            .await
+            .unwrap();
+        {
+            let mut sessions = manager.sessions.write().await;
+            let entry = sessions.get_mut(&session).unwrap();
+            entry.driver_id = "oracle".into();
+            entry.config.driver = "oracle".into();
+            entry.config.read_only = true;
+        }
+        assert!(manager.is_read_only(session).await.unwrap());
+        manager
+            .update_connection_policy("workspace-a", "oracle-fixture", "development", false)
+            .await;
+        assert!(!manager.is_read_only(session).await.unwrap());
+        manager
+            .update_connection_policy("workspace-a", "oracle-fixture", "production", true)
+            .await;
+        assert!(manager.is_read_only(session).await.unwrap());
+        assert!(manager.is_production(session).await.unwrap());
     }
 
     #[tokio::test]

@@ -76,7 +76,7 @@ duckdb = "1.4"
 
 [package]
 name = "qoredb"
-version = "0.1.42"
+version = "0.1.43"
 description = "Next gen DB Client"
 authors = ["Raphaël Plassart <raphael.plassart@gmail.com>"]
 edition = "2024"
@@ -156,12 +156,12 @@ minisign-verify = "0.2"
 wasmi = { version = "1.0.9", default-features = false, features = ["std"] }
 
 zip = { version = "9", default-features = false, features = ["deflate"] }
+rust_xlsxwriter = "0.93"
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 
-rust_xlsxwriter = { version = "0.93", optional = true }
 arrow = { version = "58", optional = true, default-features = false }
 parquet = { version = "58", optional = true, default-features = false, features = [
     "arrow",
@@ -199,7 +199,6 @@ duckdb-bundled = [
     "qore-service/duckdb-bundled",
 ]
 pro = [
-    "rust_xlsxwriter",
     "parquet",
     "arrow",
     "serde_yml",

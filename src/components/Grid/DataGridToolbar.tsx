@@ -41,6 +41,7 @@ interface DataGridToolbarProps {
   setGlobalFilter: (value: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   copyToClipboard: (format: 'csv' | 'json' | 'sql') => void;
+  onExcelExport?: () => void;
   onStreamingExport?: () => void;
   onShareExport?: () => void;
   copied: boolean;
@@ -59,6 +60,7 @@ export function DataGridToolbar({
   setGlobalFilter,
   searchInputRef,
   copyToClipboard,
+  onExcelExport,
   onStreamingExport,
   onShareExport,
   copied,
@@ -191,6 +193,15 @@ export function DataGridToolbar({
             <Code2 size={14} className="mr-2" />
             SQL
           </DropdownMenuItem>
+          {onExcelExport && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onExcelExport} className="text-xs">
+                <FileSpreadsheet size={14} className="mr-2" />
+                {t(selectedCount > 0 ? 'grid.saveSelectionExcel' : 'grid.saveLoadedExcel')}
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="text-xs">{t('grid.exportAllRows')}</DropdownMenuLabel>
           <DropdownMenuItem
