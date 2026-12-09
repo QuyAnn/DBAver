@@ -230,6 +230,9 @@
     "installFailed": "Error al instalar la actualización."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Nombre del servicio"
+    },
     "selectDriver": "Seleccionar un driver",
     "configureConnection": "Configurar conexión",
     "validationError": "Por favor completa todos los campos obligatorios",
@@ -1387,6 +1390,21 @@
     "noResultsHint": "Intenta modificar tu consulta o verifica la base de datos seleccionada",
     "rowCount": "{{count}} fila(s)",
     "timeMs": "{{time}}ms"
+  },
+  "tableWhere": {
+    "apply": "Aplicar",
+    "clear": "Borrar filtro WHERE",
+    "search": "Buscar en la tabla…",
+    "clearSearch": "Borrar búsqueda",
+    "filterByValue": "Filtrar por este valor",
+    "active": "Aplicado",
+    "hint": "Une las condiciones con AND. Usa =, <>, <, <=, >, >=, LIKE o IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Usa una comparación admitida y encierra el texto entre comillas simples.",
+      "column": "Usa una columna visible. Pon entre comillas dobles los nombres con espacios.",
+      "number": "Este número no se puede transmitir sin redondearlo.",
+      "limit": "Máximo de 16 condiciones y 4096 caracteres."
+    }
   },
   "grid": {
     "columnIndicators": {

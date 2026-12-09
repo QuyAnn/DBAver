@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { isPostgresWireFamily } from '@/lib/connection/driverCapabilities';
-import { getDriverMetadata } from '@/lib/connection/drivers';
+import { Driver, getDriverMetadata } from '@/lib/connection/drivers';
 import { cn } from '@/lib/utils';
 import { Field } from './Field';
 import { ProxySection } from './ProxySection';
@@ -40,6 +40,7 @@ export function AdvancedSection({
   const sslId = useId();
   const sslModeId = useId();
 
+  const isOracle = formData.driver === Driver.Oracle;
   const driverMeta = getDriverMetadata(formData.driver);
   const parseNumber = (value: string, fallback: number) => {
     const parsed = Number(value);
@@ -62,9 +63,11 @@ export function AdvancedSection({
           {t('connection.advanced')}
         </span>
         <span className="text-xs text-muted-foreground">
-          {hideUrlDerivedFields
-            ? t('connection.advancedHintUrlMode')
-            : t('connection.advancedHint')}
+          {isOracle
+            ? 'TCPS'
+            : hideUrlDerivedFields
+              ? t('connection.advancedHintUrlMode')
+              : t('connection.advancedHint')}
         </span>
       </Button>
 
@@ -73,7 +76,7 @@ export function AdvancedSection({
           {!hideUrlDerivedFields && (
             <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 py-2">
               <Label htmlFor={sslId} className="text-sm">
-                {t('connection.useSSL')}
+                {isOracle ? 'TCPS (TLS)' : t('connection.useSSL')}
               </Label>
               <Switch
                 id={sslId}
@@ -83,7 +86,7 @@ export function AdvancedSection({
             </div>
           )}
 
-          {!hideUrlDerivedFields && formData.ssl && driverMeta.supportsSQL && (
+          {!hideUrlDerivedFields && formData.ssl && driverMeta.supportsSQL && !isOracle && (
             <div className="space-y-2">
               <Label htmlFor={sslModeId} className="text-sm">
                 {t('connection.sslMode')}
@@ -113,7 +116,7 @@ export function AdvancedSection({
               <TlsFilesSection formData={formData} onChange={onChange} />
             )}
 
-          {driverMeta.supportsSQL && (
+          {driverMeta.supportsSQL && !isOracle && (
             <div className="space-y-2">
               <Label>{t('connection.poolSettings')}</Label>
               <div className="grid grid-cols-3 gap-3">
@@ -175,8 +178,12 @@ export function AdvancedSection({
             </div>
           )}
 
-          <ProxySection formData={formData} onChange={onChange} />
-          <SshTunnelSection formData={formData} onChange={onChange} />
+          {!isOracle && (
+            <>
+              <ProxySection formData={formData} onChange={onChange} />
+              <SshTunnelSection formData={formData} onChange={onChange} />
+            </>
+          )}
         </div>
       )}
     </div>

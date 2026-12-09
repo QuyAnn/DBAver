@@ -12,6 +12,14 @@ export interface DriverSchemaObjectCapabilities {
 }
 
 const DRIVER_SCHEMA_OBJECT_CAPABILITIES: Record<Driver, DriverSchemaObjectCapabilities> = {
+  oracle: {
+    routines: false,
+    functions: false,
+    procedures: false,
+    triggers: false,
+    events: false,
+    sequences: false,
+  },
   cassandra: {
     routines: false,
     functions: false,

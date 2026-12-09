@@ -61,7 +61,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new() -> Self {
-        let service = ServiceContext::new();
+        let service = ServiceContext::oracle_desktop();
 
         let data_dir = paths::app_data_dir();
         let export_pipeline = Arc::new(ExportPipeline::new());

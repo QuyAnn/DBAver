@@ -71,12 +71,12 @@ export interface ConnectionFormData {
 
 export const initialConnectionFormData: ConnectionFormData = {
   name: '',
-  driver: Driver.Postgres,
+  driver: Driver.Oracle,
   environment: 'development',
-  readOnly: false,
+  readOnly: true,
   exposeToAgents: false,
   host: 'localhost',
-  port: 5432,
+  port: 1521,
   username: '',
   password: '',
   database: '',

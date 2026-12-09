@@ -114,6 +114,7 @@ describe('PostgreSQL TLS client files', () => {
 describe('SSH tunnel authentication', () => {
   const sshForm = {
     ...initialConnectionFormData,
+    driver: Driver.Postgres,
     username: 'app',
     useSshTunnel: true,
     sshHost: 'bastion.example.com',
@@ -137,5 +138,26 @@ describe('SSH tunnel authentication', () => {
       Key: { private_key_path: '~/.ssh/id_ed25519', passphrase: undefined },
     });
     expect(buildSaveConnectionInput(form, 'id', 'project').ssh_tunnel?.auth_type).toBe('key');
+  });
+});
+
+describe('Oracle connection', () => {
+  it('defaults to read-only Oracle and requires a service name and credentials', () => {
+    expect(initialConnectionFormData.driver).toBe(Driver.Oracle);
+    expect(initialConnectionFormData.port).toBe(1521);
+    expect(initialConnectionFormData.readOnly).toBe(true);
+    expect(getMissingRequirements(initialConnectionFormData)).toEqual([
+      'connection.oracle.serviceName',
+      'connection.username',
+      'connection.password',
+    ]);
+    expect(
+      getMissingRequirements({
+        ...initialConnectionFormData,
+        database: 'FREEPDB1',
+        username: 'fixture_reader',
+        password: 'placeholder-only',
+      })
+    ).toEqual([]);
   });
 });

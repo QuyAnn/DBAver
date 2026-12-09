@@ -177,7 +177,7 @@ export function useConnectionForm(options: {
         name: editConnection.name,
         driver,
         environment: editConnection.environment || 'development',
-        readOnly: editConnection.read_only || false,
+        readOnly: driver === Driver.Oracle || editConnection.read_only || false,
         exposeToAgents: editConnection.expose_to_agents ?? false,
         host:
           driver === Driver.Motherduck

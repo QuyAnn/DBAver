@@ -36,6 +36,7 @@ import { onTableChange } from '@/lib/events/tableEvents';
 import { UI_EVENT_REFRESH_TABLE } from '@/lib/events/uiEvents';
 import { type SearchMode, searchCost } from '@/lib/query/indexCost';
 import { defaultSearchColumns } from '@/lib/query/searchScope';
+import { parseTableWhere } from '@/lib/query/tableWhere';
 import {
   acknowledgeSandboxChanges,
   activateSandbox,
@@ -84,6 +85,7 @@ import { ResultsViewer } from '../Results/ResultsViewer';
 import { IndexDialog } from '../Schema/IndexDialog';
 import { CacheBadge } from './CacheBadge';
 import { ContentBreadcrumb } from './ContentBreadcrumb';
+import { TableWhereBar } from './TableWhereBar';
 
 const RowModal = lazy(() => import('./RowModal').then(module => ({ default: module.RowModal })));
 const HypertableInfoSection = lazy(() =>
@@ -226,6 +228,19 @@ export function TableBrowser({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  const whereKey = JSON.stringify([sessionId, namespace.database, namespace.schema, tableName]);
+  const [where, setWhere] = useState(() => ({
+    key: whereKey,
+    draft: '',
+    applied: '',
+    filters: [] as ColumnFilter[],
+    error: undefined as string | undefined,
+  }));
+  if (where.key !== whereKey) {
+    setWhere({ key: whereKey, draft: '', applied: '', filters: [], error: undefined });
+  }
+  const whereFilters = where.key === whereKey ? where.filters : undefined;
+
   // Column filters
   const [serverColumnFilters, setServerColumnFilters] = useState<ColumnFilter[]>([]);
 
@@ -245,12 +260,14 @@ export function TableBrowser({
       });
     }
 
+    if (whereFilters) filters.push(...whereFilters);
+
     if (serverColumnFilters.length > 0) {
       filters.push(...serverColumnFilters);
     }
 
     return filters.length > 0 ? filters : undefined;
-  }, [relationFilter, serverColumnFilters]);
+  }, [relationFilter, serverColumnFilters, whereFilters]);
 
   const handleServerSearchChange = useCallback((term: string) => {
     setSearchTerm(prev => (prev !== term ? term : prev));
@@ -277,6 +294,7 @@ export function TableBrowser({
 
   // Document editor state
   const isDocument = isDocumentDatabase(driver);
+  const supportsWhere = getDriverMetadata(driver).supportsSQL && !isDocument;
 
   const streamingExportQuery = useMemo(() => {
     if (!namespace || !tableName || relationFilter) return undefined;
@@ -435,6 +453,27 @@ export function TableBrowser({
       cancelled = true;
     };
   }, [schemaCache, namespace, tableName]);
+
+  const applyWhere = (source: string) => {
+    const masked = new Set(
+      data?.columns.filter(column => column.masked).map(column => column.name)
+    );
+    const columns = (schema?.columns ?? data?.columns ?? [])
+      .map(column => column.name)
+      .filter(name => !masked.has(name));
+    const parsed = parseTableWhere(source, columns);
+    setWhere(current => {
+      if ('error' in parsed) return { ...current, draft: source, error: parsed.error };
+      const applied = source.trim();
+      return {
+        ...current,
+        draft: source,
+        applied,
+        filters: applied === current.applied ? current.filters : parsed.filters,
+        error: undefined,
+      };
+    });
+  };
 
   // Analytics tracking
   useEffect(() => {
@@ -930,6 +969,17 @@ export function TableBrowser({
         </div>
       </div>
 
+      {activeTab === 'data' && supportsWhere && (schema || data) && (
+        <TableWhereBar
+          draft={where.draft}
+          applied={where.applied}
+          error={where.error}
+          onChange={draft => setWhere(current => ({ ...current, draft, error: undefined }))}
+          onApply={() => applyWhere(where.draft)}
+          onClear={() => applyWhere('')}
+        />
+      )}
+
       {/* Content */}
       <div data-tour="table-data" className="flex-1 overflow-auto p-4">
         {loading && !data ? (
@@ -968,7 +1018,7 @@ export function TableBrowser({
             sandboxDeleteDisplay={sandboxPrefs.deleteDisplay}
             onSandboxUpdate={handleSandboxUpdate}
             onSandboxDelete={handleSandboxDelete}
-            exportQuery={streamingExportQuery}
+            exportQuery={infiniteScrollFilters?.length || searchTerm ? undefined : streamingExportQuery}
             exportNamespace={namespace}
             infiniteScrollTotalRows={totalRows}
             infiniteScrollTotalRowsSource={totalRowsSource}
@@ -992,6 +1042,14 @@ export function TableBrowser({
             serverSearchTerm={searchTerm}
             onServerSearchChange={handleServerSearchChange}
             onServerColumnFiltersChange={handleServerColumnFiltersChange}
+            onFilterByCell={
+              supportsWhere
+                ? condition =>
+                    applyWhere(
+                      where.draft.trim() ? `${where.draft.trim()} AND ${condition}` : condition
+                    )
+                : undefined
+            }
             onRowClick={handleResultsRowClick}
             database={namespace.database}
             collection={tableName}

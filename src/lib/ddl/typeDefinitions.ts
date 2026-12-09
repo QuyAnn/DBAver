@@ -168,6 +168,7 @@ const SQLSERVER_TYPES: ColumnType[] = [
 ];
 
 export const COLUMN_TYPES: Record<Driver, ColumnType[]> = {
+  [Driver.Oracle]: [],
   [Driver.Cassandra]: [],
   [Driver.ScyllaDb]: [],
   [Driver.Keyspaces]: [],

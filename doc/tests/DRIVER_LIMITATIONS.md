@@ -37,6 +37,62 @@ The `TableIndex` struct carries an optional `index_type` field (e.g.
 `btree`, `hash`, `gin`, `fulltext`, `text`, `2dsphere`) so the UI can warn
 the user when picking `text` without a matching index.
 
+## Oracle
+
+- The desktop edition enables Oracle connections only. Driver: Oracle's
+  pre-release Thin Rust driver. Oracle Database 12c or later is needed for
+  OFFSET/FETCH. The live acceptance target below is Oracle Free.
+- Host, port, service name and password authentication; direct TCP or TCPS
+  with the driver's built-in root store. No SID, TNS alias, wallets, custom
+  certificates, proxy or SSH forwarding. Do not turn off TLS just to bypass
+  a trust error on a secure listener.
+- Read-only query editor with a single parsed SELECT and an Oracle READ ONLY
+  transaction. Use a least-privilege Oracle reader; the app restriction is
+  not a replacement for server grants, including execution rights on functions.
+- Metadata includes visible schemas, tables, views, columns and primary
+  keys. Object definitions, defaults, indexes, foreign keys, routines and
+  PL/SQL execution are not advertised. Pagination is offset-only; a known
+  primary key supplies a tie-breaker. Views without a key have no stable order
+  guarantee, and concurrent writes can still shift offset pages.
+- Grid filters are bound. Regular expression and native full-text operators
+  are not supported. Quick search covers selected scalar text-compatible
+  columns; binary/LOB/object columns are not included. Exact totals count
+  matching rows; an estimated request returns unknown instead of running a scan.
+- High-precision NUMBER values that cannot fit a signed integer are returned
+  as decimal strings. SQL editor results fail above 10,000 rows; fetched
+  results fail above 32 MiB, and individual LOB reads above 256 KiB.
+  Unsupported complex types can return a conversion error; select explicit
+  supported columns or cast them in the SQL editor. The driver has no
+  cancellation API, transactional write support or streaming.
+
+### Disposable Oracle Free smoke test
+
+With a disposable Oracle Free PDB, create a fixture as its owner (replace
+`FIXTURE_OWNER` below with that account's schema name):
+
+```sql
+CREATE VIEW DBAVER_FIXTURE AS
+SELECT 1 AS ID, 'other' AS LABEL FROM DUAL UNION ALL
+SELECT 2, 'demo one' FROM DUAL UNION ALL
+SELECT 3, 'demo two' FROM DUAL;
+GRANT SELECT ON DBAVER_FIXTURE TO FIXTURE_READER;
+```
+
+Create the separate `FIXTURE_READER` test account in advance with only
+`CREATE SESSION` and the SELECT grant above. Set `DBAVER_ORACLE_HOST`,
+`DBAVER_ORACLE_USERNAME`, `DBAVER_ORACLE_PASSWORD`, and
+`DBAVER_ORACLE_SCHEMA=FIXTURE_OWNER` as process environment variables, not
+in a tracked file. Optional `DBAVER_ORACLE_PORT` and `DBAVER_ORACLE_SERVICE`
+default to 1521 and FREEPDB1. Run explicitly:
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml -p qore-drivers --no-default-features --features driver-oracle --lib oracle_free_live_read_only_flow -- --ignored
+```
+
+The test fails if its required configuration or fixture is absent. It tests
+connection, metadata, filter/sort/count, SELECT and rejection of DELETE.
+No integration or Windows desktop run is implied by the regular unit suite.
+
 ## PostgreSQL
 
 - Cancellation uses `pg_cancel_backend(pid)` on a separate pool connection.

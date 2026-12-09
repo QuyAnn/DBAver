@@ -230,6 +230,9 @@
     "installFailed": "安装更新失败。"
   },
   "connection": {
+    "oracle": {
+      "serviceName": "服务名"
+    },
     "selectDriver": "选择驱动",
     "configureConnection": "配置连接",
     "validationError": "请填写所有必填字段",
@@ -1374,6 +1377,21 @@
     "noResultsHint": "尝试修改查询或检查选择的数据库",
     "rowCount": "{{count}} 行",
     "timeMs": "{{time}}毫秒"
+  },
+  "tableWhere": {
+    "apply": "应用",
+    "clear": "清除 WHERE 筛选",
+    "search": "搜索表数据…",
+    "clearSearch": "清除搜索",
+    "filterByValue": "按此值筛选",
+    "active": "已应用",
+    "hint": "用 AND 连接条件。支持 =、<>、<、<=、>、>=、LIKE 和 IS [NOT] NULL。",
+    "errors": {
+      "syntax": "请选择支持的比较运算，并用单引号括住文本。",
+      "column": "请使用此表中的可见列。含空格的列名须用双引号括住。",
+      "number": "此数值无法无损传递。",
+      "limit": "最多支持 16 个条件和 4096 个字符。"
+    }
   },
   "grid": {
     "columnIndicators": {

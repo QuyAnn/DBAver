@@ -42,6 +42,7 @@ import {
   useUpdateStore,
 } from '@/lib/stores/updateStore';
 import { openExternal } from '@/lib/transport';
+import { APP_UPDATES_ENABLED } from '@/lib/updatePolicy';
 import { APP_VERSION } from '@/lib/version';
 import {
   getGroupByConnection,
@@ -174,7 +175,7 @@ export function GeneralSection({ searchQuery }: GeneralSectionProps) {
 
   const isStartupModified =
     startupPrefs.restoreSession !== DEFAULT_STARTUP_PREFS.restoreSession ||
-    startupPrefs.checkUpdates !== DEFAULT_STARTUP_PREFS.checkUpdates;
+    (APP_UPDATES_ENABLED && startupPrefs.checkUpdates !== DEFAULT_STARTUP_PREFS.checkUpdates);
   const selectedLanguage = getLanguageOption(i18n.language);
   const aboutLinks = [
     { icon: BookOpen, label: t('common.documentation'), url: getDocsUrl() },
@@ -289,23 +290,25 @@ export function GeneralSection({ searchQuery }: GeneralSectionProps) {
             </span>
           </Label>
 
-          <Label className="flex items-start gap-2.5 text-sm cursor-pointer">
-            <Checkbox
-              checked={startupPrefs.checkUpdates}
-              onCheckedChange={checked =>
-                setStartupPrefs(prev => ({ ...prev, checkUpdates: !!checked }))
-              }
-              className="mt-0.5"
-            />
-            <span>
-              <span className="font-medium text-foreground">
-                {t('settings.startup.checkUpdates')}
+          {APP_UPDATES_ENABLED && (
+            <Label className="flex items-start gap-2.5 text-sm cursor-pointer">
+              <Checkbox
+                checked={startupPrefs.checkUpdates}
+                onCheckedChange={checked =>
+                  setStartupPrefs(prev => ({ ...prev, checkUpdates: !!checked }))
+                }
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium text-foreground">
+                  {t('settings.startup.checkUpdates')}
+                </span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  {t('settings.startup.checkUpdatesDescription')}
+                </span>
               </span>
-              <span className="block text-xs text-muted-foreground mt-0.5">
-                {t('settings.startup.checkUpdatesDescription')}
-              </span>
-            </span>
-          </Label>
+            </Label>
+          )}
         </div>
       </SettingsCard>
 
@@ -366,54 +369,61 @@ export function GeneralSection({ searchQuery }: GeneralSectionProps) {
             <span className="text-sm font-mono font-semibold">{APP_VERSION}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {updateState.status === 'available' ? (
-              <Button
-                variant="default"
-                size="sm"
-                className="gap-1.5"
-                onClick={handleInstallUpdate}
-                disabled={updateState.status !== 'available'}
-              >
-                <Download size={14} />
-                {t('settings.about.installUpdate', { version: updateState.version })}
-              </Button>
-            ) : updateState.status === 'installing' ? (
-              <Button variant="outline" size="sm" className="gap-1.5" disabled>
-                <Loader2 size={14} className="animate-spin" />
-                {t('settings.about.installing')}
-              </Button>
-            ) : updateState.status === 'installed' ? (
-              <div className="flex items-center gap-2">
-                <Button variant="default" size="sm" className="gap-1.5" onClick={() => relaunch()}>
-                  <RotateCcw size={14} />
-                  {t('settings.about.restart')}
+          {APP_UPDATES_ENABLED && (
+            <div className="flex items-center gap-2">
+              {updateState.status === 'available' ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={handleInstallUpdate}
+                  disabled={updateState.status !== 'available'}
+                >
+                  <Download size={14} />
+                  {t('settings.about.installUpdate', { version: updateState.version })}
                 </Button>
-                <span className="text-xs text-success">{t('settings.about.installed')}</span>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={handleCheckForUpdate}
-                disabled={checking}
-              >
-                {checking ? (
+              ) : updateState.status === 'installing' ? (
+                <Button variant="outline" size="sm" className="gap-1.5" disabled>
                   <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <RefreshCw size={14} />
-                )}
-                {checking ? t('settings.about.checking') : t('settings.about.checkForUpdate')}
-              </Button>
-            )}
-            {upToDate && updateState.status === 'idle' && (
-              <span className="text-xs text-success">{t('settings.about.upToDate')}</span>
-            )}
-            {updateState.status === 'error' && updateState.error && (
-              <span className="text-xs text-error">{updateState.error}</span>
-            )}
-          </div>
+                  {t('settings.about.installing')}
+                </Button>
+              ) : updateState.status === 'installed' ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => relaunch()}
+                  >
+                    <RotateCcw size={14} />
+                    {t('settings.about.restart')}
+                  </Button>
+                  <span className="text-xs text-success">{t('settings.about.installed')}</span>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={handleCheckForUpdate}
+                  disabled={checking}
+                >
+                  {checking ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={14} />
+                  )}
+                  {checking ? t('settings.about.checking') : t('settings.about.checkForUpdate')}
+                </Button>
+              )}
+              {upToDate && updateState.status === 'idle' && (
+                <span className="text-xs text-success">{t('settings.about.upToDate')}</span>
+              )}
+              {updateState.status === 'error' && updateState.error && (
+                <span className="text-xs text-error">{updateState.error}</span>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             {aboutLinks.map(({ icon: Icon, label, url }) => (

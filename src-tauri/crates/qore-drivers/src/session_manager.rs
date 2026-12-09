@@ -43,6 +43,11 @@ fn enforce_ssh_host_key_policy(config: &ConnectionConfig) -> EngineResult<()> {
 /// Rejects the proxy + SSH combination: `ssh -L` resolves the forwarding target
 /// on the bastion, so chaining them lands on the bastion's own loopback.
 fn enforce_supported_topology(config: &ConnectionConfig) -> EngineResult<()> {
+    if config.driver == "oracle" && (config.ssh_tunnel.is_some() || config.proxy.is_some()) {
+        return Err(EngineError::not_supported(
+            "Oracle connections support direct TCP or TCPS only",
+        ));
+    }
     if config.proxy.is_some() && config.ssh_tunnel.is_some() {
         return Err(EngineError::ConnectionFailed {
             message: "Combining a network proxy with an SSH tunnel is not supported. \
@@ -202,7 +207,10 @@ impl SessionManager {
             ssh = config.ssh_tunnel.is_some()
         )
     )]
-    pub async fn connect(&self, config: ConnectionConfig) -> EngineResult<SessionId> {
+    pub async fn connect(&self, mut config: ConnectionConfig) -> EngineResult<SessionId> {
+        if config.driver == "oracle" {
+            config.read_only = true;
+        }
         enforce_ssh_host_key_policy(&config)?;
         enforce_supported_topology(&config)?;
 
@@ -510,7 +518,7 @@ impl SessionManager {
                 && session.workspace_id.as_deref() == Some(workspace_id)
             {
                 session.config.environment = environment.to_owned();
-                session.config.read_only = read_only;
+                session.config.read_only = read_only || session.config.driver == "oracle";
             }
         }
     }

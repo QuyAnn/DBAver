@@ -230,6 +230,9 @@
     "installFailed": "Update konnte nicht installiert werden."
   },
   "connection": {
+    "oracle": {
+      "serviceName": "Dienstname"
+    },
     "selectDriver": "Treiber auswählen",
     "configureConnection": "Verbindung konfigurieren",
     "validationError": "Bitte füllen Sie alle Pflichtfelder aus",
@@ -1386,6 +1389,21 @@
     "noResultsHint": "Versuchen Sie, Ihre Abfrage zu ändern, oder prüfen Sie die ausgewählte Datenbank",
     "rowCount": "{{count}} Zeile(n)",
     "timeMs": "{{time}}ms"
+  },
+  "tableWhere": {
+    "apply": "Anwenden",
+    "clear": "WHERE-Filter löschen",
+    "search": "Tabellendaten durchsuchen…",
+    "clearSearch": "Suche löschen",
+    "filterByValue": "Nach diesem Wert filtern",
+    "active": "Angewendet",
+    "hint": "Bedingungen mit AND verbinden. Nutze =, <>, <, <=, >, >=, LIKE oder IS [NOT] NULL.",
+    "errors": {
+      "syntax": "Verwende einen unterstützten Vergleich und setze Text in einfache Anführungszeichen.",
+      "column": "Verwende eine sichtbare Spalte. Namen mit Leerzeichen brauchen doppelte Anführungszeichen.",
+      "number": "Diese Zahl kann nicht ohne Rundung übertragen werden.",
+      "limit": "Höchstens 16 Bedingungen und 4096 Zeichen."
+    }
   },
   "grid": {
     "columnIndicators": {

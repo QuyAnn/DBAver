@@ -38,12 +38,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useShareLinks } from '@/hooks/useShareLinks';
 import { useStreamingExport } from '@/hooks/useStreamingExport';
+import { isBinaryType } from '@/lib/binaryUtils';
 import { BULK_EDIT_CORE_LIMIT } from '@/lib/bulkEdit';
 import { type Driver, getDriverMetadata } from '@/lib/connection/drivers';
 import { type ExportDataDetail, UI_EVENT_EXPORT_DATA } from '@/lib/events/uiEvents';
 import type { ExportConfig } from '@/lib/export';
 import { indexedLeadingColumns } from '@/lib/query/indexCost';
 import type { RowAnchorReason, TableCellUpdateHandler } from '@/lib/query/tableRowUpdate';
+import { tableWhereCellCondition } from '@/lib/query/tableWhere';
 import { applyOverlay, emptyOverlayResult, type OverlayResult } from '@/lib/sandbox/sandboxOverlay';
 import type { SandboxChange, SandboxDeleteDisplay } from '@/lib/sandbox/sandboxTypes';
 import { createQueryTab } from '@/lib/tabs';
@@ -193,6 +195,7 @@ interface DataGridProps {
   serverSearchTerm?: string;
   onServerSearchChange?: (term: string) => void;
   onServerColumnFiltersChange?: (filters: ColumnFilter[]) => void;
+  onFilterByCell?: (condition: string) => void;
   exportQuery?: string;
   onExplainResultWithAi?: (query: string, summary: string) => void;
   footerMode?: 'auto' | 'pagination' | 'infinite' | 'none';
@@ -248,6 +251,7 @@ export function DataGrid({
   serverSearchTerm,
   onServerSearchChange,
   onServerColumnFiltersChange,
+  onFilterByCell,
   exportQuery,
   onExplainResultWithAi,
   footerMode = 'auto',
@@ -569,6 +573,8 @@ export function DataGrid({
   setEditingValueRef.current = setEditingValue;
   const inlineEditAvailableRef = useRef(inlineEditAvailable);
   inlineEditAvailableRef.current = inlineEditAvailable;
+  const onFilterByCellRef = useRef(onFilterByCell);
+  onFilterByCellRef.current = onFilterByCell;
   const onOpenRelatedTableRef = useRef(onOpenRelatedTable);
   onOpenRelatedTableRef.current = onOpenRelatedTable;
   const sessionIdRef = useRef(sessionId);
@@ -684,6 +690,13 @@ export function DataGrid({
             : null;
           const hasMultipleRelations = Boolean(foreignKeys && foreignKeys.length > 1);
 
+          const condition =
+            !col.masked &&
+            onFilterByCellRef.current &&
+            !(col.data_type && isBinaryType(col.data_type))
+              ? tableWhereCellCondition(col.name, value)
+              : null;
+
           return (
             <EditableDataCell
               value={value}
@@ -712,6 +725,7 @@ export function DataGrid({
               referencedNamespace={referencedNamespace}
               hasMultipleRelations={hasMultipleRelations}
               onOpenRelatedTable={onOpenRelatedTableRef.current}
+              onFilterByValue={condition ? () => onFilterByCellRef.current?.(condition) : undefined}
             />
           );
         },
@@ -1075,6 +1089,7 @@ export function DataGrid({
               : undefined
           }
           searchScope={isServerSideMode ? searchScope : undefined}
+          serverSearch={isServerSideMode}
         />
       </div>
 

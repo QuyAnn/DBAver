@@ -42,6 +42,7 @@ import {
   type SavedConnection,
 } from '@/lib/tauri';
 import { isWeb, listen, type UnlistenFn } from '@/lib/transport';
+import { APP_UPDATES_ENABLED } from '@/lib/updatePolicy';
 import { useTabContext } from './TabProvider';
 import { useWorkspace } from './WorkspaceProvider';
 
@@ -194,8 +195,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Check for updates on startup
   useEffect(() => {
-    if (isWeb) return;
-    if (!import.meta.env.PROD) return;
+    if (!APP_UPDATES_ENABLED || isWeb || !import.meta.env.PROD) return;
     if (!shouldCheckUpdatesOnStartup()) return;
 
     let cancelled = false;

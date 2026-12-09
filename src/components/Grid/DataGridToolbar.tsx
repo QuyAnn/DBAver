@@ -50,6 +50,7 @@ interface DataGridToolbarProps {
   onExplainWithAi?: () => void;
   onGenerateData?: () => void;
   searchScope?: SearchScopeState;
+  serverSearch?: boolean;
 }
 
 export function DataGridToolbar({
@@ -67,8 +68,10 @@ export function DataGridToolbar({
   onExplainWithAi,
   onGenerateData,
   searchScope,
+  serverSearch,
 }: DataGridToolbarProps) {
   const { t } = useTranslation();
+  const searchLabel = t(serverSearch ? 'tableWhere.search' : 'grid.searchPlaceholder');
   const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
@@ -82,7 +85,8 @@ export function DataGridToolbar({
         <Input
           ref={searchInputRef}
           type="text"
-          placeholder={t('grid.searchPlaceholder')}
+          placeholder={searchLabel}
+          aria-label={searchLabel}
           value={globalFilter}
           onChange={e => setGlobalFilter(e.target.value)}
           className="h-7 max-w-50 pl-7 pr-7 text-xs focus-visible:ring-inset"
@@ -90,6 +94,7 @@ export function DataGridToolbar({
         {globalFilter && (
           <button
             type="button"
+            aria-label={t('tableWhere.clearSearch')}
             onClick={() => setGlobalFilter('')}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >

@@ -52,6 +52,7 @@ export interface EditableDataCellProps {
   relationLabel: string;
   referencedNamespace: Namespace | null;
   hasMultipleRelations: boolean;
+  onFilterByValue?: () => void;
   onOpenRelatedTable?: (ns: Namespace, table: string, filter?: RelationFilter) => void;
 }
 
@@ -76,6 +77,7 @@ export const EditableDataCell = memo(function EditableDataCell({
   referencedNamespace,
   hasMultipleRelations,
   onOpenRelatedTable,
+  onFilterByValue,
 }: EditableDataCellProps) {
   const { t } = useTranslation();
   const isBinary = Boolean(dataType && isBinaryType(dataType));
@@ -115,7 +117,7 @@ export const EditableDataCell = memo(function EditableDataCell({
       ? []
       : findCellContributions(cellColumn, contributions.cellRenderers);
   const withPluginMenu = (node: ReactNode) =>
-    isEditing || (cellActions.length === 0 && cellRenderers.length === 0) ? (
+    isEditing || (!onFilterByValue && cellActions.length === 0 && cellRenderers.length === 0) ? (
       node
     ) : (
       <Suspense fallback={node}>
@@ -125,6 +127,7 @@ export const EditableDataCell = memo(function EditableDataCell({
           value={value}
           columnName={columnId}
           dataType={dataType}
+          onFilterByValue={onFilterByValue}
         >
           {node}
         </PluginCellMenu>
@@ -204,7 +207,7 @@ export const EditableDataCell = memo(function EditableDataCell({
         <button
           ref={cellRef}
           type="button"
-          tabIndex={inlineEditAvailable ? 0 : -1}
+          tabIndex={inlineEditAvailable || onFilterByValue ? 0 : -1}
           aria-label={inlineEditAvailable ? `${t('grid.editCell')}: ${columnId}` : undefined}
           className={cn(
             'block w-full truncate text-left focus:outline-none focus:ring-2 focus:ring-accent/40',
