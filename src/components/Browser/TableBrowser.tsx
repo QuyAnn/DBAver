@@ -1018,7 +1018,9 @@ export function TableBrowser({
             sandboxDeleteDisplay={sandboxPrefs.deleteDisplay}
             onSandboxUpdate={handleSandboxUpdate}
             onSandboxDelete={handleSandboxDelete}
-            exportQuery={infiniteScrollFilters?.length || searchTerm ? undefined : streamingExportQuery}
+            exportQuery={
+              infiniteScrollFilters?.length || searchTerm ? undefined : streamingExportQuery
+            }
             exportNamespace={namespace}
             infiniteScrollTotalRows={totalRows}
             infiniteScrollTotalRowsSource={totalRowsSource}
