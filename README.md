@@ -47,6 +47,32 @@ The ordinary Rust command does not connect to a server. See
 [Oracle driver limitations and live-test setup](doc/tests/DRIVER_LIMITATIONS.md#oracle)
 for the disposable Oracle Free smoke case.
 
+## Windows x64 installer
+
+Download the `DBAver-Windows-x64` artifact from a successful **DBAver Windows
+installer** run on this repository's **Actions** tab. Extract the artifact ZIP,
+then use `DBAver_<version>_x64-setup.exe`. The accompanying `.sha256` file can be
+compared with `Get-FileHash -Algorithm SHA256 <installer>` in PowerShell.
+
+This NSIS installer installs for the current Windows user. It uses the system
+Microsoft Edge WebView2 runtime and downloads Microsoft's bootstrapper if the
+runtime is missing, so an initial installation may require Internet access.
+The current installer is unsigned and does not use the upstream auto-updater.
+The CI smoke test checks installation and uninstallation, not Oracle login.
+
+To build with Windows x64 MSVC, Node.js 24, pnpm, PowerShell 7 and the
+[Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows):
+
+```powershell
+rustup toolchain install 1.99.1 --profile minimal --target x86_64-pc-windows-msvc
+pnpm install --frozen-lockfile
+$env:RUSTUP_TOOLCHAIN = '1.99.1'
+./scripts/build-dbaver-installer.ps1
+```
+
+The installer and SHA-256 file are written to `dist/windows/`. The first build
+can take a while because DuckDB is compiled into the executable.
+
 ## Credits and license
 
 DBAver is a fork of [QoreDB](https://github.com/QoreDB/QoreDB). See the

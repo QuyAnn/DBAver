@@ -1,5 +1,6 @@
 Domaine,Feature,Composant,Description courte,État,Priorité,Scope,Complexité,Notes
 Data Engine Kernel,Driver Oracle,Backend / Core + Frontend,"Connexion directe en lecture seule, schémas, tables, vues, conditions paramétrées et pagination.",En cours,P0,DBAver,5,"Le client bureau expose Oracle seul. Tests unitaires du pilote ; validation Oracle Free et Tauri Windows à faire."
+Distribution,Installateur DBAver Windows x64,Packaging / CI,"Paquet NSIS par utilisateur et somme SHA-256.",En cours,P0,DBAver,2,"La CI Windows doit valider l’installation et la désinstallation silencieuses. Pas de signature ni de publication automatique."
 Data Engine Kernel,Interface DataEngine,Backend / Core,Définition de l'API abstraite commune pour l'unification des drivers (SQL & NoSQL).,Terminé,P0,POC,4,Socle indispensable pour le mapping universel.
 Data Engine Kernel,Driver PostgreSQL,Backend / Core,Implémentation complète du driver PostgreSQL avec support transactions.,Terminé,P0,POC,4,Basé sur sqlx.
 Data Engine Kernel,Driver MySQL,Backend / Core,Implémentation complète du driver MySQL/MariaDB.,Terminé,P0,POC,4,Basé sur sqlx.

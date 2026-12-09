@@ -1,0 +1,20 @@
+{
+  "productName": "DBAver",
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "targets": ["nsis"],
+    "publisher": "QuyAnn",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../LICENSE-BSL": "LICENSE-BSL"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "startMenuFolder": "DBAver"
+      }
+    }
+  }
+}
